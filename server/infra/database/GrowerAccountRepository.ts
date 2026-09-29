@@ -1,3 +1,4 @@
+import { Knex } from 'knex';
 import FilterOptions from 'interfaces/FilterOptions';
 import GrowerAccount from 'interfaces/GrowerAccount';
 import HttpError from 'utils/HttpError';
@@ -15,6 +16,7 @@ export default class GrowerAccountRepository extends BaseRepository<GrowerAccoun
 
   filterWhereBuilder(object, builder) {
     const result = builder;
+    const { tableName } = this;
     const {
       whereNulls = [],
       whereNotNulls = [],
@@ -70,7 +72,13 @@ export default class GrowerAccountRepository extends BaseRepository<GrowerAccoun
 
     // if 'captures_amount_max' === 0, 'captures_amount_min' can be only 0.
     if (filterObject.captures_amount_max === 0) {
-      result.whereNull('c.captures_count');
+      result.whereNotExists(function noCaptureFilterBuilder(
+        this: Knex.QueryBuilder,
+      ) {
+        this.select(1)
+          .from('treetracker.capture as tc_filter')
+          .whereRaw('tc_filter.grower_account_id = ??', [`${tableName}.id`]);
+      });
       delete filterObject.captures_amount_min;
       delete filterObject.captures_amount_max;
     }
@@ -84,20 +92,31 @@ export default class GrowerAccountRepository extends BaseRepository<GrowerAccoun
       delete filterObject.captures_amount_max;
     }
 
+    if (filterObject.captures_amount_min === 1) {
+      result.whereExists(function captureFilterBuilder(
+        this: Knex.QueryBuilder,
+      ) {
+        this.select(1)
+          .from('treetracker.capture as tc_filter')
+          .whereRaw('tc_filter.grower_account_id = ??', [`${tableName}.id`]);
+      });
+      delete filterObject.captures_amount_min;
+    }
+
     if (filterObject.captures_amount_min) {
-      result.where(
-        `c.captures_count`,
-        '>=',
-        `${filterObject.captures_amount_min}`,
+      result.whereRaw(
+        `(SELECT COUNT(*) FROM treetracker.capture AS tc_filter ` +
+          'WHERE tc_filter.grower_account_id = ??) >= ?',
+        [`${tableName}.id`, filterObject.captures_amount_min],
       );
       delete filterObject.captures_amount_min;
     }
 
     if (filterObject.captures_amount_max) {
-      result.where(
-        `c.captures_count`,
-        '<=',
-        `${filterObject.captures_amount_max}`,
+      result.whereRaw(
+        `(SELECT COUNT(*) FROM treetracker.capture AS tc_filter ` +
+          'WHERE tc_filter.grower_account_id = ??) <= ?',
+        [`${tableName}.id`, filterObject.captures_amount_max],
       );
       delete filterObject.captures_amount_max;
     }
@@ -111,21 +130,8 @@ export default class GrowerAccountRepository extends BaseRepository<GrowerAccoun
     const result = await knex
       .select(
         knex.raw(`
-        COUNT(DISTINCT(${this.tableName}.id)) AS count
+        COUNT(*) AS count
         FROM ${this.tableName}
-        LEFT JOIN treetracker.capture AS tc
-          ON ${this.tableName}.id = tc.grower_account_id
-        LEFT JOIN field_data.device_configuration
-          ON field_data.device_configuration.id = tc.device_configuration_id
-        LEFT JOIN stakeholder.stakeholder AS s
-          ON s.id = ${this.tableName}.organization_id
-        LEFT JOIN messaging.author AS author
-          ON author.handle = ${this.tableName}.wallet
-        LEFT JOIN (
-          SELECT grower_account_id, COUNT(*) AS captures_count
-          FROM treetracker.capture
-          GROUP BY grower_account_id
-        ) c ON ${this.tableName}.id = c.grower_account_id
     `),
       )
       .where((builder) => this.filterWhereBuilder(filter, builder))
@@ -211,14 +217,8 @@ export default class GrowerAccountRepository extends BaseRepository<GrowerAccoun
         s.org_name as organization,
         COALESCE(c.captures_count, 0) AS captures
         FROM ${this.tableName}
-        LEFT JOIN treetracker.capture AS tc
-          ON ${this.tableName}.id = tc.grower_account_id
-        LEFT JOIN field_data.device_configuration
-          ON field_data.device_configuration.id = tc.device_configuration_id
         LEFT JOIN stakeholder.stakeholder AS s
           ON s.id = ${this.tableName}.organization_id
-        LEFT JOIN messaging.author AS author
-          ON author.handle = ${this.tableName}.wallet
         LEFT JOIN (
           SELECT grower_account_id, COUNT(*) AS captures_count
           FROM treetracker.capture
@@ -226,9 +226,7 @@ export default class GrowerAccountRepository extends BaseRepository<GrowerAccoun
         ) c ON ${this.tableName}.id = c.grower_account_id
     `),
       )
-      .where((builder) => this.filterWhereBuilder(filter, builder))
-      .distinctOn(`${this.tableName}.id`);
-
+      .where((builder) => this.filterWhereBuilder(filter, builder));
     const { limit, offset } = options;
     if (limit) {
       promise = promise.limit(limit);
