@@ -44,27 +44,38 @@ export default class PlanterRepository extends BaseRepository<Planter> {
   }
 
   async getByOrganization(organization_id: number, options: FilterOptions) {
-    const { limit, offset } = options;
+    // the defaults of the routers
+    const { limit = 20, offset = 0 } = options;
+    // The first registration of each planter of the organization. The lateral
+    // join runs only for the planters that pass the organization filter. A
+    // sub-query in the join condition ran for each planter of the database.
+    // The alias keeps the name of the table that the old join used.
+    // Without an order of the request, the planters are sorted by id, so each
+    // page is stable.
     const sql = `
       SELECT
         planter.*,
         planter_registrations.created_at,
       l.country_id, l.country_name, l.continent_id, l.continent_name
       FROM planter
-      LEFT JOIN planter_registrations
-           ON planter.id = planter_registrations.planter_id
-           AND planter_registrations.created_at = (Select Min(created_at) from planter_registrations as planter_reg where planter_reg.planter_id=planter.id)
+      LEFT JOIN LATERAL (
+        SELECT Min(planter_reg.created_at) AS created_at
+        FROM planter_registrations AS planter_reg
+        WHERE planter_reg.planter_id = planter.id
+      ) planter_registrations ON true
       LEFT JOIN webmap.planter_location l ON l.id = planter.id
-      WHERE planter.organization_id in (select entity_id from getEntityRelationshipChildren(${organization_id}))
+      WHERE planter.organization_id in (select children.entity_id from getEntityRelationshipChildren(:organization_id) AS children)
       ${
         options.orderBy
           ? `order by ${options.orderBy.column} ${options.orderBy.direction}`
-          : ''
+          : 'ORDER BY planter.id'
       }
-      LIMIT ${limit}
-      OFFSET ${offset}
+      LIMIT :limit
+      OFFSET :offset
     `;
-    const object = await this.session.getDB().raw(sql);
+    const object = await this.session
+      .getDB()
+      .raw(sql, { organization_id, limit, offset });
 
     if (!object) {
       throw new HttpError(
