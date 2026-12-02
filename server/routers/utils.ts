@@ -29,6 +29,15 @@ const handlerWrapper = (fn) =>
     });
   };
 
+// PostgreSQL error code "query_canceled": the database stopped the statement
+// at its time limit (the statement_timeout of infra/database/knex.ts).
+const QUERY_CANCELED = '57014';
+
+// Knex adds the number `timeout` to the error when its own query time limit
+// ended a query. Its error for a full connection pool does not have it.
+const isStatementTimeout = (err) =>
+  err?.code === QUERY_CANCELED || typeof err?.timeout === 'number';
+
 const errorHandler = (err, _req, res, _next) => {
   if (process.env.NODE_LOG_LEVEL === 'debug') {
     log.error('catch error:', err);
@@ -44,6 +53,11 @@ const errorHandler = (err, _req, res, _next) => {
     res.status(422).send({
       code: 422,
       message: err.details.map((m) => m.message).join(';'),
+    });
+  } else if (isStatementTimeout(err)) {
+    res.status(504).send({
+      code: 504,
+      message: 'The database query took too long and was stopped',
     });
   } else {
     res.status(500).send({
