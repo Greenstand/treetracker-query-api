@@ -1,3 +1,9 @@
+## [1.75.8](https://github.com/Greenstand/treetracker-query-api/compare/v1.75.7...v1.75.8) (2026-12-02)
+
+### Bug Fixes
+
+- **database:** stop each statement after 30 s ([b628072](https://github.com/Greenstand/treetracker-query-api/commit/b62807230dda871167796acfab6f0da06f6b7803))
+
 ## [1.75.7](https://github.com/Greenstand/treetracker-query-api/compare/v1.75.6...v1.75.7) (2026-12-02)
 
 ### Performance Improvements
