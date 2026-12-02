@@ -40,6 +40,12 @@ DATABASE_URL=[...] npm run dev
 
 Please join our slack channel to get help with setting up the database.
 
+### The time limit of a database statement
+
+The API stops each database statement after 30 seconds. The request then gets the answer `504`. This keeps a slow statement from holding a database connection after its client left.
+
+Set the env variable `DATABASE_STATEMENT_TIMEOUT_MS` for another limit in milliseconds. The value `0` turns the limit off.
+
 # Workflow with Github
 
 [check out here](https://github.com/Greenstand/treetracker-web-map-client#workflow-with-github)
