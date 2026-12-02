@@ -112,26 +112,44 @@ export default class TreeRepository extends BaseRepository<Tree> {
     options: FilterOptions,
     totalCount = false,
   ) {
-    const { limit, offset } = options;
+    // the defaults of the routers
+    const { limit = 20, offset = 0 } = options;
+
+    // The ids of the active trees of the organization: the trees that it
+    // planted, then the trees of the planters of the organization and of its
+    // child organizations. Each lookup uses an index. One OR across the trees
+    // and planter tables makes PostgreSQL read the whole trees table.
+    // The second lookup skips the trees of the first, so no tree shows twice.
+    const treeIdsSql = `
+      SELECT t.id
+      FROM trees t
+      WHERE t.planting_organization_id = :organization_id
+        AND t.active = true
+      UNION ALL
+      SELECT t.id
+      FROM trees t
+      JOIN planter p ON t.planter_id = p.id
+      WHERE p.organization_id IN (SELECT children.entity_id FROM getEntityRelationshipChildren(:organization_id) AS children)
+        AND t.active = true
+        AND t.planting_organization_id IS DISTINCT FROM :organization_id
+    `;
 
     if (totalCount) {
-      const totalSql = `
-        SELECT
-          COUNT(*)
-        FROM trees
-        LEFT JOIN planter ON trees.planter_id = planter.id
-        WHERE
-          (
-            planter.organization_id in ( SELECT entity_id from getEntityRelationshipChildren(${organization_id}))
-          OR
-            trees.planting_organization_id = ${organization_id}
-          ) and trees.active = true
-      `;
-      const total = await this.session.getDB().raw(totalSql);
+      const total = await this.session
+        .getDB()
+        .raw(`SELECT COUNT(*) FROM (${treeIdsSql}) tree_ids`, {
+          organization_id,
+        });
       return parseInt(total.rows[0].count.toString());
     }
 
+    // Pick the ids of the page first, then join the other tables only for
+    // the trees of the page. The ids are sorted before the page, so each page
+    // is stable: without an order, a tree can show on two pages or on none.
+    // MATERIALIZED keeps the two lookups as one step. Without it, the planner
+    // can move the sort into the lookups and read the trees in id order.
     const sql = `
+      WITH tree_ids AS MATERIALIZED (${treeIdsSql})
       SELECT
       trees.*,
       tree_species.id as species_id,
@@ -140,25 +158,26 @@ export default class TreeRepository extends BaseRepository<Tree> {
       region.name as country_name,
       entity.id as organization_id,
       entity.name as organization_name
-      FROM trees
+      FROM (
+        SELECT tree_ids.id
+        FROM tree_ids
+        ORDER BY tree_ids.id
+        LIMIT :limit
+        OFFSET :offset
+      ) picked
+      JOIN trees ON trees.id = picked.id
       LEFT JOIN planter ON trees.planter_id = planter.id
       LEFT JOIN entity ON entity.id = planter.organization_id
-      LEFT JOIN tree_species 
-        on trees.species_id = tree_species.id 
+      LEFT JOIN tree_species
+        on trees.species_id = tree_species.id
       LEFT JOIN region
         on ST_WITHIN(trees.estimated_geometric_location, region.geom)
         and region.type_id in (select id from region_type where type = 'country')
-      WHERE
-        (
-          planter.organization_id in ( SELECT entity_id from getEntityRelationshipChildren(${organization_id}))
-        OR
-          trees.planting_organization_id = ${organization_id}
-        )
-        and trees.active = true
-      LIMIT ${limit}
-      OFFSET ${offset}
+      ORDER BY trees.id
     `;
-    const object = await this.session.getDB().raw(sql);
+    const object = await this.session
+      .getDB()
+      .raw(sql, { organization_id, limit, offset });
     return object.rows;
   }
 
