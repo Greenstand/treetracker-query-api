@@ -1,3 +1,9 @@
+## [1.75.7](https://github.com/Greenstand/treetracker-query-api/compare/v1.75.6...v1.75.7) (2026-12-02)
+
+### Performance Improvements
+
+- **organizations:** read the trees and planters of an organization with indexed lookups ([e7328a1](https://github.com/Greenstand/treetracker-query-api/commit/e7328a1e410ec6321029dc190f3483c188c81b14))
+
 ## [1.75.6](https://github.com/Greenstand/treetracker-query-api/compare/v1.75.5...v1.75.6) (2026-11-19)
 
 ### Bug Fixes
