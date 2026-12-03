@@ -3,6 +3,7 @@ import Wallets from 'interfaces/Wallets';
 import BaseRepository from './BaseRepository';
 import patch, { PATCH_TYPE } from './patch';
 import Session from './Session';
+import walletIdOrNameCondition from './walletIdOrName';
 import HttpError from '../../utils/HttpError';
 
 type Filter = Partial<{ name: string }>;
@@ -22,12 +23,11 @@ export default class WalletsRepository extends BaseRepository<Wallets> {
       wallet.wallet.about
     FROM
      wallet.wallet
-    WHERE
-      id::text = '${walletIdOrName}'
-    OR
-      name = '${walletIdOrName}'`;
+    WHERE ${walletIdOrNameCondition('wallet.wallet', walletIdOrName)}`;
 
-    const object = await this.session.getDB().raw(sql);
+    const object = await this.session
+      .getDB()
+      .raw(sql, { wallet_id_or_name: walletIdOrName });
 
     if (!object?.rows || object.rows.length !== 1) {
       throw new HttpError(
@@ -54,12 +54,13 @@ export default class WalletsRepository extends BaseRepository<Wallets> {
       left join region as continent on 
         ST_WITHIN(public.trees.estimated_geometric_location, continent.geom)
           and continent.type_id in (select id from region_type where type = 'continents' )
-      where wallet.wallet.id::text  = '${walletIdOrName}'
-        or wallet.wallet.name = '${walletIdOrName}' 
+      where ${walletIdOrNameCondition('wallet.wallet', walletIdOrName)}
       group by continent.name, wallet.about
   `;
 
-    const object = await this.session.getDB().raw(sql);
+    const object = await this.session
+      .getDB()
+      .raw(sql, { wallet_id_or_name: walletIdOrName });
 
     const objectPatched = await patch(
       object.rows,
