@@ -3,6 +3,7 @@ import Tokens from 'interfaces/Tokens';
 import HttpError from 'utils/HttpError';
 import BaseRepository from './BaseRepository';
 import Session from './Session';
+import walletIdOrNameCondition from './walletIdOrName';
 
 type Filter = {
   wallet: string;
@@ -30,12 +31,11 @@ export default class TokensRepository extends BaseRepository<Tokens> {
 
     if (object && object.rows.length > 0) {
       return object.rows[0];
-    } 
-      throw new HttpError(
-        404,
-        `Can not found ${this.tableName} by id:${tokenId}`,
-      );
-    
+    }
+    throw new HttpError(
+      404,
+      `Can not found ${this.tableName} by id:${tokenId}`,
+    );
   }
 
   async getByFilter(filter: Filter, options: FilterOptions) {
@@ -76,12 +76,13 @@ export default class TokensRepository extends BaseRepository<Tokens> {
       wlt_wallet.id = wlt_tkn.wallet_id
       ${withCapture || withPlanter ? wihtCaptureQueryPart2 : ''}
       ${withPlanter ? wihtPlanterQueryPart2 : ''}
-      where wlt_wallet.id::text = '${filter.wallet}' or 
-      wlt_wallet.name = '${filter.wallet}'
+      where ${walletIdOrNameCondition('wlt_wallet', filter.wallet)}
       LIMIT ${limit}
       OFFSET ${offset}
     `;
-    const object = await this.session.getDB().raw(sql);
+    const object = await this.session
+      .getDB()
+      .raw(sql, { wallet_id_or_name: filter.wallet });
     return object.rows;
   }
 
@@ -91,11 +92,11 @@ export default class TokensRepository extends BaseRepository<Tokens> {
       from wallet.token as wlt_tkn
       left join wallet.wallet as wlt_wallet on
       wlt_wallet.id = wlt_tkn.wallet_id
-      where wlt_wallet.id::text = '${filter.wallet}' or 
-      wlt_wallet.name = '${filter.wallet}'
+      where ${walletIdOrNameCondition('wlt_wallet', filter.wallet)}
     `;
-    const total = await this.session.getDB().raw(sql);
-    return parseInt(total.rows[0].count.toString());;
+    const total = await this.session
+      .getDB()
+      .raw(sql, { wallet_id_or_name: filter.wallet });
+    return parseInt(total.rows[0].count.toString());
   }
-  
 }
