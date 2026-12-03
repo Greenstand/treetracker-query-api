@@ -80,6 +80,17 @@ describe('WalletsRepository', () => {
       expect(queries[0].sql).not.toContain('wallet.wallet.id =');
       expect(queries[0].bindings).toEqual([upperCaseId]);
     });
+
+    it('sends a name with a question mark unchanged, because Knex changes each ? in the SQL text', async () => {
+      const name = 'wallet?name';
+      const queries = recordQueries([{ id: walletId, name }]);
+
+      await repo.getWalletByIdOrName(name);
+
+      expect(queries).toHaveLength(1);
+      expect(queries[0].sql).toContain('WHERE wallet.wallet.name = $1');
+      expect(queries[0].bindings).toEqual([name]);
+    });
   });
 
   describe('getWalletTokenContinentCount finds the wallet with the indexes of wallet.wallet', () => {
