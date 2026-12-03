@@ -1,3 +1,9 @@
+## [1.75.10](https://github.com/Greenstand/treetracker-query-api/compare/v1.75.9...v1.75.10) (2026-12-03)
+
+### Performance Improvements
+
+- **wallets:** find a wallet by its id or name with the wallet indexes ([0637bbd](https://github.com/Greenstand/treetracker-query-api/commit/0637bbde56804b0625f5252e0dadd13973c81530))
+
 ## [1.75.9](https://github.com/Greenstand/treetracker-query-api/compare/v1.75.8...v1.75.9) (2026-12-03)
 
 ### Reverts
