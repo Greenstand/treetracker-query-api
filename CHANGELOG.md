@@ -1,3 +1,9 @@
+## [1.75.9](https://github.com/Greenstand/treetracker-query-api/compare/v1.75.8...v1.75.9) (2026-12-03)
+
+### Reverts
+
+- Revert "fix(database): stop each statement after 30 s" ([f0b5ae3](https://github.com/Greenstand/treetracker-query-api/commit/f0b5ae39ae6306d0ab379142b6ae860c75355dac))
+
 ## [1.75.8](https://github.com/Greenstand/treetracker-query-api/compare/v1.75.7...v1.75.8) (2026-12-02)
 
 ### Bug Fixes
