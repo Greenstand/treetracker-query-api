@@ -30,12 +30,11 @@ export default class TokensRepository extends BaseRepository<Tokens> {
 
     if (object && object.rows.length > 0) {
       return object.rows[0];
-    } 
-      throw new HttpError(
-        404,
-        `Can not found ${this.tableName} by id:${tokenId}`,
-      );
-    
+    }
+    throw new HttpError(
+      404,
+      `Can not found ${this.tableName} by id:${tokenId}`,
+    );
   }
 
   async getByFilter(filter: Filter, options: FilterOptions) {
@@ -95,7 +94,6 @@ export default class TokensRepository extends BaseRepository<Tokens> {
       wlt_wallet.name = '${filter.wallet}'
     `;
     const total = await this.session.getDB().raw(sql);
-    return parseInt(total.rows[0].count.toString());;
+    return parseInt(total.rows[0].count.toString());
   }
-  
 }
