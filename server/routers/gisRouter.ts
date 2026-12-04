@@ -1,10 +1,8 @@
 import { Router, Request, Response } from 'express';
 import Joi from 'joi';
-import BoundsRepository from 'infra/database/BoundsRepository';
 import GisRepository from 'infra/database/GisRepository';
 import Session from 'infra/database/Session';
 import { handlerWrapper } from './utils';
-import BoundsModel from '../models/Bounds';
 import GisModel from '../models/Gis';
 
 const router = Router();
