@@ -1,3 +1,9 @@
+## [1.75.11](https://github.com/Greenstand/treetracker-query-api/compare/v1.75.10...v1.75.11) (2026-12-04)
+
+### Performance Improvements
+
+- **gis:** nearest at zoom 15 and more reads the trees of the filter first and stops at 5 s ([609e858](https://github.com/Greenstand/treetracker-query-api/commit/609e8580e12c300888d7c60d798a5a5cc097f58b))
+
 ## [1.75.10](https://github.com/Greenstand/treetracker-query-api/compare/v1.75.9...v1.75.10) (2026-12-03)
 
 ### Performance Improvements
