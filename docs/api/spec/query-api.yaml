@@ -914,33 +914,63 @@ paths:
       description: 'about retunning photo_url,it would be great if we can set a wallet avatar and show it on the wallet page, maybe we can create the column, and just pick some good case to manualy fill some photo into'
   /gis/location/nearest:
     get:
-      summary: get nearest gis location by filter/parameters
+      summary: get the nearest tree or cluster to a point, for the arrow of the web map
       operationId: get-gis-location-nearest
+      description: |-
+        At zoom level 15 and more, the answer is the nearest active tree that matches the filters, at any distance. Each database statement of this search has a time limit (`NEAREST_TIME_LIMIT_MS`, default 5000 ms; see the README). At the limit, `nearest` is null.
+
+        At zoom level 12 to 14, the answer is the nearest cluster. At zoom level 11 and less, it is the center of the nearest region of that zoom level. At these zoom levels the filters have no effect.
       responses:
         '200':
-          description: OK
+          description: OK. `nearest` is null when no tree matches the filters, or when the search stops at its time limit.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/location'
+                $ref: '#/components/schemas/nearest'
       parameters:
         - schema:
             type: integer
-            minimum: 1
-            maximum: 18
+            minimum: 0
           in: query
-          name: zoomlevel
-          description: the map zoomlevel
+          name: zoom_level
+          required: true
+          description: the zoom level of the map
         - schema:
             type: number
+            minimum: -90
+            maximum: 90
           in: query
           name: lat
-          description: the latitude
+          required: true
+          description: the latitude of the point
         - schema:
             type: number
+            minimum: -180
+            maximum: 180
           in: query
-          name: lon
-          description: the longitude
+          name: lng
+          required: true
+          description: the longitude of the point
+        - schema:
+            type: integer
+          in: query
+          name: planter_id
+          description: only the trees of this planter (zoom level 15 and more)
+        - schema:
+            type: integer
+          in: query
+          name: organization_id
+          description: only the trees of this organization and its child organizations (zoom level 15 and more)
+        - schema:
+            type: string
+          in: query
+          name: map_name
+          description: only the trees of the organization with this map name and its child organizations (zoom level 15 and more)
+        - schema:
+            type: string
+          in: query
+          name: wallet_id
+          description: only the trees of the tokens of this wallet; the value can be a wallet id or a wallet name (zoom level 15 and more)
   /gis/bounds:
     get:
       summary: get gis bounds by filter/parameters, e.g. give a planter id, get a bounds which contains all the trees in the planter
@@ -1275,22 +1305,32 @@ paths:
                 $ref: examples/wallets/180Earth.json
 components:
   schemas:
-    location:
-      description: A location point
+    nearest:
+      description: The answer of /gis/location/nearest
       type: object
       properties:
-        centroid:
-          type: string
-          description: The center of the location
-        'type':
-          type: string
-          enum:
-            - tree
-            - cluster
-          description: The type of location
-        count:
-          type: integer
-          description: The number of trees in the location, just available for clusters
+        nearest:
+          type: object
+          nullable: true
+          description: A GeoJSON point, or null
+          properties:
+            'type':
+              type: string
+              enum:
+                - Point
+            coordinates:
+              type: array
+              items:
+                type: number
+              minItems: 2
+              maxItems: 2
+              description: The longitude and the latitude
+      example:
+        nearest:
+          type: Point
+          coordinates:
+            - 39.1089215842116
+            - -5.12839483715479
     bounds:
       description: A bounding box
       type: object
