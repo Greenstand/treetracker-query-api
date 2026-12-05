@@ -1,3 +1,9 @@
+## [1.75.13](https://github.com/Greenstand/treetracker-query-api/compare/v1.75.12...v1.75.13) (2026-12-05)
+
+### Performance Improvements
+
+- read the organization ids before the statements of an organization ([d85e8a9](https://github.com/Greenstand/treetracker-query-api/commit/d85e8a92f66adddf5fb59669c470c6b94f482736))
+
 ## [1.75.12](https://github.com/Greenstand/treetracker-query-api/compare/v1.75.11...v1.75.12) (2026-12-05)
 
 ### Performance Improvements
