@@ -1,5 +1,9 @@
 import { Knex } from 'knex';
 import log from 'loglevel';
+import {
+  getMapNameOrganizationIds,
+  getOrganizationIds,
+} from './organizationIds';
 import Session from './Session';
 
 // The settings of `nearest` (see the README).
@@ -25,10 +29,9 @@ const NEAREST_CLUSTER = `
   LIMIT 1
 `;
 const JOIN_PLANTER = 'JOIN planter ON trees.planter_id = planter.id';
-const ORGANIZATION_CHILDREN =
-  'planter.organization_id IN (SELECT children.entity_id FROM getEntityRelationshipChildren(?) AS children)';
-const MAP_NAME_CHILDREN =
-  'planter.organization_id IN (SELECT children.entity_id FROM getEntityRelationshipChildren((SELECT id FROM entity WHERE map_name = ?)) AS children)';
+// The ids of the organization and of its child organizations, read first
+// (see organizationIds.ts), as one array binding.
+const ORGANIZATION_IDS = 'planter.organization_id = ANY(CAST(? AS integer[]))';
 
 // An env value of whole digits, or the default.
 function readSetting(value: string | undefined, fallback: number): number {
@@ -39,14 +42,17 @@ function readSetting(value: string | undefined, fallback: number): number {
 // read of the trees in the order of their distance. `planters` is only for
 // one planter, organization or map name filter: the SQL of the planters of
 // that filter, for the first read of their trees.
+type Binding = string | number | number[];
 type TreeFilter = {
   joins: string[];
   conditions: string[];
-  bindings: (string | number)[];
-  planters?: { sql: string; binding: string | number };
+  bindings: Binding[];
+  planters?: { sql: string; binding: Binding };
 };
 
-function treeFilter(params): TreeFilter {
+// An organization or map name filter first reads the ids of the
+// organization and of its child organizations with `trx`.
+async function treeFilter(trx: Knex.Transaction, params): Promise<TreeFilter> {
   const filter: TreeFilter = { joins: [], conditions: [], bindings: [] };
   let planters: TreeFilter['planters'];
   if (params.wallet_id) {
@@ -70,20 +76,27 @@ function treeFilter(params): TreeFilter {
     filter.joins.push(JOIN_PLANTER);
   }
   if (params.organization_id) {
-    const organizationId = parseInt(params.organization_id);
-    filter.conditions.push(ORGANIZATION_CHILDREN);
-    filter.bindings.push(organizationId);
+    const organizationIds = await getOrganizationIds(
+      trx,
+      parseInt(params.organization_id),
+    );
+    filter.conditions.push(ORGANIZATION_IDS);
+    filter.bindings.push(organizationIds);
     planters = {
-      sql: `SELECT planter.id FROM planter WHERE ${ORGANIZATION_CHILDREN}`,
-      binding: organizationId,
+      sql: `SELECT planter.id FROM planter WHERE ${ORGANIZATION_IDS}`,
+      binding: organizationIds,
     };
   }
   if (params.map_name) {
-    filter.conditions.push(MAP_NAME_CHILDREN);
-    filter.bindings.push(params.map_name);
+    const organizationIds = await getMapNameOrganizationIds(
+      trx,
+      params.map_name,
+    );
+    filter.conditions.push(ORGANIZATION_IDS);
+    filter.bindings.push(organizationIds);
     planters = {
-      sql: `SELECT planter.id FROM planter WHERE ${MAP_NAME_CHILDREN}`,
-      binding: params.map_name,
+      sql: `SELECT planter.id FROM planter WHERE ${ORGANIZATION_IDS}`,
+      binding: organizationIds,
     };
   }
   if (filter.conditions.length === 1 && !params.wallet_id) {
@@ -112,7 +125,7 @@ export default class GisRepository {
     lng = parseFloat(lng);
     lat = parseFloat(lat);
     if (zoom_level >= 15) {
-      return this.getNearestTree(lng, lat, treeFilter(params));
+      return this.getNearestTree(lng, lat, params);
     }
     const [sql, bindings] =
       zoom_level <= 11
@@ -132,17 +145,18 @@ export default class GisRepository {
   private async getNearestTree(
     lng: number,
     lat: number,
-    filter: TreeFilter,
+    params,
   ): Promise<unknown> {
     const cap = readSetting(
       process.env.NEAREST_FILTER_TREE_CAP,
       DEFAULT_FILTER_TREE_CAP,
     );
-    const joins = filter.joins.join(' ');
-    const conditions = filter.conditions
-      .map((condition) => `AND ${condition}`)
-      .join(' ');
     return this.withTimeLimit(async (trx) => {
+      const filter = await treeFilter(trx, params);
+      const joins = filter.joins.join(' ');
+      const conditions = filter.conditions
+        .map((condition) => `AND ${condition}`)
+        .join(' ');
       if (filter.planters) {
         // The trees of the filter first, up to the cap. The planters of the
         // filter are one step (a MATERIALIZED CTE), and the trees of each

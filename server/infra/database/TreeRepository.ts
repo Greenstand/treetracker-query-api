@@ -2,6 +2,7 @@ import FilterOptions from 'interfaces/FilterOptions';
 import Tree from 'interfaces/Tree';
 import HttpError from 'utils/HttpError';
 import BaseRepository from './BaseRepository';
+import { getOrganizationIds } from './organizationIds';
 import Session from './Session';
 
 // capture_id is uuid and trees.uuid is text: cast the text side, or the index
@@ -115,6 +116,12 @@ export default class TreeRepository extends BaseRepository<Tree> {
     // the defaults of the routers
     const { limit = 20, offset = 0 } = options;
 
+    // The ids of the organization and of its child organizations.
+    const organization_ids = await getOrganizationIds(
+      this.session.getDB(),
+      organization_id,
+    );
+
     // The ids of the active trees of the organization: the trees that it
     // planted, then the trees of the planters of the organization and of its
     // child organizations. Each lookup uses an index. One OR across the trees
@@ -129,7 +136,7 @@ export default class TreeRepository extends BaseRepository<Tree> {
       SELECT t.id
       FROM trees t
       JOIN planter p ON t.planter_id = p.id
-      WHERE p.organization_id IN (SELECT children.entity_id FROM getEntityRelationshipChildren(:organization_id) AS children)
+      WHERE p.organization_id = ANY(CAST(:organization_ids AS integer[]))
         AND t.active = true
         AND t.planting_organization_id IS DISTINCT FROM :organization_id
     `;
@@ -139,6 +146,7 @@ export default class TreeRepository extends BaseRepository<Tree> {
         .getDB()
         .raw(`SELECT COUNT(*) FROM (${treeIdsSql}) tree_ids`, {
           organization_id,
+          organization_ids,
         });
       return parseInt(total.rows[0].count.toString());
     }
@@ -177,7 +185,7 @@ export default class TreeRepository extends BaseRepository<Tree> {
     `;
     const object = await this.session
       .getDB()
-      .raw(sql, { organization_id, limit, offset });
+      .raw(sql, { organization_id, organization_ids, limit, offset });
     return object.rows;
   }
 

@@ -3,6 +3,7 @@ import FilterOptions from 'interfaces/FilterOptions';
 import Planter from 'interfaces/Planter';
 import HttpError from 'utils/HttpError';
 import BaseRepository from './BaseRepository';
+import { getOrganizationIds } from './organizationIds';
 import patch, { PATCH_TYPE } from './patch';
 import Session from './Session';
 
@@ -46,6 +47,11 @@ export default class PlanterRepository extends BaseRepository<Planter> {
   async getByOrganization(organization_id: number, options: FilterOptions) {
     // the defaults of the routers
     const { limit = 20, offset = 0 } = options;
+    // The ids of the organization and of its child organizations.
+    const organization_ids = await getOrganizationIds(
+      this.session.getDB(),
+      organization_id,
+    );
     // The first registration of each planter of the organization. The lateral
     // join runs only for the planters that pass the organization filter. A
     // sub-query in the join condition ran for each planter of the database.
@@ -64,7 +70,7 @@ export default class PlanterRepository extends BaseRepository<Planter> {
         WHERE planter_reg.planter_id = planter.id
       ) planter_registrations ON true
       LEFT JOIN webmap.planter_location l ON l.id = planter.id
-      WHERE planter.organization_id in (select children.entity_id from getEntityRelationshipChildren(:organization_id) AS children)
+      WHERE planter.organization_id = ANY(CAST(:organization_ids AS integer[]))
       ${
         options.orderBy
           ? `order by ${options.orderBy.column} ${options.orderBy.direction}`
@@ -75,7 +81,7 @@ export default class PlanterRepository extends BaseRepository<Planter> {
     `;
     const object = await this.session
       .getDB()
-      .raw(sql, { organization_id, limit, offset });
+      .raw(sql, { organization_ids, limit, offset });
 
     if (!object) {
       throw new HttpError(
@@ -94,13 +100,17 @@ export default class PlanterRepository extends BaseRepository<Planter> {
   }
 
   async countByOrganization(organization_id: number) {
+    const organization_ids = await getOrganizationIds(
+      this.session.getDB(),
+      organization_id,
+    );
     const totalSql = `
       SELECT
         COUNT(*)
       FROM planter
-      WHERE planter.organization_id in (select entity_id from getEntityRelationshipChildren(${organization_id}))
+      WHERE planter.organization_id = ANY(CAST(? AS integer[]))
     `;
-    const total = await this.session.getDB().raw(totalSql);
+    const total = await this.session.getDB().raw(totalSql, [organization_ids]);
     return parseInt(total.rows[0].count.toString());
   }
 
