@@ -1,3 +1,9 @@
+## [1.75.14](https://github.com/Greenstand/treetracker-query-api/compare/v1.75.13...v1.75.14) (2026-12-05)
+
+### Performance Improvements
+
+- count wallet tokens only against the continent rows ([b622b7b](https://github.com/Greenstand/treetracker-query-api/commit/b622b7b173a999753b11b046d4a0ef1884df0418))
+
 ## [1.75.13](https://github.com/Greenstand/treetracker-query-api/compare/v1.75.12...v1.75.13) (2026-12-05)
 
 ### Performance Improvements
