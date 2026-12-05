@@ -2,6 +2,7 @@ import FilterOptions from 'interfaces/FilterOptions';
 import Tree from 'interfaces/Tree';
 import HttpError from 'utils/HttpError';
 import BaseRepository from './BaseRepository';
+import { getOrganizationIds } from './organizationIds';
 import Session from './Session';
 
 export default class TreeRepositoryV2 extends BaseRepository<Tree> {
@@ -28,7 +29,13 @@ export default class TreeRepositoryV2 extends BaseRepository<Tree> {
     options: FilterOptions,
     totalCount = false,
   ) {
-    const { limit, offset } = options;
+    // the defaults of the routers
+    const { limit = 20, offset = 0 } = options;
+    // The ids of the organization and of its child organizations.
+    const organization_ids = await getOrganizationIds(
+      this.session.getDB(),
+      organization_id,
+    );
 
     if (totalCount) {
       const totalSql = `
@@ -37,9 +44,11 @@ export default class TreeRepositoryV2 extends BaseRepository<Tree> {
         FROM trees
         LEFT JOIN planter ON trees.planter_id = planter.id
         WHERE
-          planter.organization_id in ( SELECT entity_id from getEntityRelationshipChildren(${organization_id}))
+          planter.organization_id = ANY(CAST(:organization_ids AS integer[]))
       `;
-      const total = await this.session.getDB().raw(totalSql);
+      const total = await this.session
+        .getDB()
+        .raw(totalSql, { organization_ids });
       return parseInt(total.rows[0].count.toString());
     }
 
@@ -61,11 +70,13 @@ export default class TreeRepositoryV2 extends BaseRepository<Tree> {
         on ST_WITHIN(trees.estimated_geometric_location, region.geom)
         and region.type_id in (select id from region_type where type = 'country')
       WHERE
-        planter.organization_id in ( SELECT entity_id from getEntityRelationshipChildren(${organization_id}))
-      LIMIT ${limit}
-      OFFSET ${offset}
+        planter.organization_id = ANY(CAST(:organization_ids AS integer[]))
+      LIMIT :limit
+      OFFSET :offset
     `;
-    const object = await this.session.getDB().raw(sql);
+    const object = await this.session
+      .getDB()
+      .raw(sql, { organization_ids, limit, offset });
     return object.rows;
   }
 

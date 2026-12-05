@@ -25,15 +25,27 @@ describe('PlanterRepository', () => {
     mockDb.unmock(session.getDB());
   });
 
-  describe('getByOrganization', () => {
-    it('lists the planters of the organization in one query, with the values as bindings', async () => {
-      const queries: { sql: string; bindings: unknown[] }[] = [];
-      tracker.on('query', (query) => {
-        queries.push({ sql: query.sql, bindings: query.bindings });
-        query.response({
-          rows: [{ id: 7, created_at: '2021-03-04T05:06:07.000Z' }],
-        });
+  // Answers the read of the organization ids with `ids`, and each other
+  // query with `rows`. Returns the list of the queries.
+  function answer(ids: number[], rows: unknown[]) {
+    const queries: { sql: string; bindings: unknown[] }[] = [];
+    tracker.on('query', (query) => {
+      queries.push({ sql: query.sql, bindings: query.bindings });
+      query.response({
+        rows: /getEntityRelationshipChildren/.test(query.sql)
+          ? ids.map((id) => ({ entity_id: id }))
+          : rows,
       });
+    });
+    return queries;
+  }
+
+  describe('getByOrganization', () => {
+    it('lists the planters of the organization with the ids as one array binding, not with the function', async () => {
+      const queries = answer(
+        [1994, 1404],
+        [{ id: 7, created_at: '2021-03-04T05:06:07.000Z' }],
+      );
 
       const result = await repo.getByOrganization(1994, {
         limit: 20,
@@ -43,11 +55,16 @@ describe('PlanterRepository', () => {
       expect(result).toEqual([
         { id: 7, created_at: '2021-03-04T05:06:07.000Z' },
       ]);
-      expect(queries).toHaveLength(1);
-      expect(queries[0].bindings).toEqual([1994, 20, 40]);
-      expect(queries[0].sql).not.toMatch(/1994/);
+      expect(queries).toHaveLength(2);
       expect(queries[0].sql).toMatch(
-        /WHERE planter\.organization_id in \(select children\.entity_id from getEntityRelationshipChildren\(\$1\) AS children\)/,
+        /^SELECT DISTINCT children\.entity_id FROM getEntityRelationshipChildren\(\$1\) AS children$/,
+      );
+      expect(queries[0].bindings).toEqual([1994]);
+      expect(queries[1].bindings).toEqual([[1994, 1404], 20, 40]);
+      expect(queries[1].sql).not.toMatch(/1994/);
+      expect(queries[1].sql).not.toMatch(/getEntityRelationshipChildren/i);
+      expect(queries[1].sql).toMatch(
+        /WHERE planter\.organization_id = ANY\(CAST\(\$1 AS integer\[\]\)\)/,
       );
     });
 
@@ -77,7 +94,7 @@ describe('PlanterRepository', () => {
 
       await repo.getByOrganization(1994, {});
 
-      expect(bindings).toEqual([1994, 20, 0]);
+      expect(bindings).toEqual([[], 20, 0]);
     });
 
     it('sorts the planters by id when the request has no order, so each page is stable', async () => {
@@ -107,6 +124,24 @@ describe('PlanterRepository', () => {
 
       expect(sql).toMatch(/order by created_at desc\s+LIMIT \$2\s+OFFSET \$3/);
       expect(sql).not.toMatch(/ORDER BY planter\.id/);
+    });
+  });
+
+  describe('countByOrganization', () => {
+    it('counts the planters of the organization with the ids as one array binding, not with the function', async () => {
+      const queries = answer([1994, 1404], [{ count: '11' }]);
+
+      const total = await repo.countByOrganization(1994);
+
+      expect(total).toBe(11);
+      expect(queries).toHaveLength(2);
+      expect(queries[0].bindings).toEqual([1994]);
+      expect(queries[1].bindings).toEqual([[1994, 1404]]);
+      expect(queries[1].sql).not.toMatch(/1994/);
+      expect(queries[1].sql).not.toMatch(/getEntityRelationshipChildren/i);
+      expect(queries[1].sql).toMatch(
+        /WHERE planter\.organization_id = ANY\(CAST\(\$1 AS integer\[\]\)\)/,
+      );
     });
   });
 });

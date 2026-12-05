@@ -134,56 +134,125 @@ describe('GisRepository.getNearest at zoom 15 and more', () => {
   });
 
   describe('one map name or organization filter', () => {
-    const childrenOfMapName =
-      'planter.organization_id IN (SELECT children.entity_id FROM getEntityRelationshipChildren((SELECT id FROM entity WHERE map_name = $1)) AS children)';
-
-    it('reads the trees of each planter of the organization and its child organizations through the planter index up to the cap, with the map name as a binding', async () => {
-      const queries = recordQueries(filterTrees(4000, treeNearE));
+    // The condition on the planters with the ids of the organization and of
+    // its child organizations as one array binding.
+    const organizationIds =
+      'planter.organization_id = ANY(CAST($1 AS integer[]))';
+    // Answers the read of the organization ids with `ids`, and each other
+    // query with `answer`.
+    const withIds =
+      (ids: number[], answer: (sql: string) => Answer) =>
+      (sql: string): Answer =>
+        sql.includes('getEntityRelationshipChildren')
+          ? ids.map((id) => ({ entity_id: id }))
+          : answer(sql);
+    it('reads the ids of the organization of a map name in the transaction with the time limit, with the map name as a binding, then the trees of each planter through the planter index up to the cap', async () => {
+      const queries = recordQueries(
+        withIds([178, 179], filterTrees(4000, treeNearE)),
+      );
 
       const nearest = await repo.getNearest({ ...point, map_name: 'freetown' });
 
       expect(nearest).toEqual({ type: 'Point', coordinates: [38.57, -4.79] });
-      const read = queries[2];
+      expect(queries.map((q) => q.sql.split(' ')[0])).toEqual([
+        'BEGIN;',
+        'SELECT',
+        'SELECT',
+        'WITH',
+        'COMMIT;',
+      ]);
+      expect(queries[2].sql).toBe(
+        'SELECT DISTINCT children.entity_id FROM getEntityRelationshipChildren((SELECT id FROM entity WHERE map_name = $1)) AS children',
+      );
+      expect(queries[2].bindings).toEqual(['freetown']);
+      const read = queries[3];
       expect(read.sql).toContain(
-        firstRead(`SELECT planter.id FROM planter WHERE ${childrenOfMapName}`),
+        firstRead(`SELECT planter.id FROM planter WHERE ${organizationIds}`),
       );
       expect(read.sql).not.toContain('JOIN planter');
-      expect(read.bindings).toEqual(['freetown', 50001, 50001, 38.3, -4.79]);
+      expect(read.sql).not.toMatch(/getEntityRelationshipChildren/i);
+      expect(read.bindings).toEqual([[178, 179], 50001, 50001, 38.3, -4.79]);
       expect(read.sql).not.toContain('freetown');
-      expect(queries).toHaveLength(4);
     });
 
-    it('reads the trees of an organization id up to the cap', async () => {
-      const queries = recordQueries(filterTrees(4000, treeNearE));
+    it('reads the ids of an organization id in the transaction with the time limit, then the trees of its planters up to the cap, with the ids as one array binding', async () => {
+      const queries = recordQueries(
+        withIds([178, 179], filterTrees(4000, treeNearE)),
+      );
 
       await repo.getNearest({ ...point, organization_id: '178' });
 
-      const read = queries[2];
-      expect(read.sql).toContain(
-        firstRead(
-          'SELECT planter.id FROM planter WHERE planter.organization_id IN (SELECT children.entity_id FROM getEntityRelationshipChildren($1) AS children)',
-        ),
+      expect(queries.map((q) => q.sql.split(' ')[0])).toEqual([
+        'BEGIN;',
+        'SELECT',
+        'SELECT',
+        'WITH',
+        'COMMIT;',
+      ]);
+      expect(queries[2].sql).toBe(
+        'SELECT DISTINCT children.entity_id FROM getEntityRelationshipChildren($1) AS children',
       );
-      expect(read.bindings).toEqual([178, 50001, 50001, 38.3, -4.79]);
+      expect(queries[2].bindings).toEqual([178]);
+      const read = queries[3];
+      expect(read.sql).toContain(
+        firstRead(`SELECT planter.id FROM planter WHERE ${organizationIds}`),
+      );
+      expect(read.sql).not.toMatch(/getEntityRelationshipChildren/i);
+      expect(read.bindings).toEqual([[178, 179], 50001, 50001, 38.3, -4.79]);
     });
 
-    it('reads the trees in the order of their distance when the map name has more trees than the cap', async () => {
-      const queries = recordQueries((sql) =>
-        sql.includes('tree_count')
-          ? [{ tree_count: '50001', st_asgeojson: treeNearE }]
-          : [{ st_asgeojson: '{"type":"Point","coordinates":[38.31,-4.79]}' }],
+    it('reads the trees in the order of their distance with the ids as one array binding when the organization has more trees than the cap', async () => {
+      const queries = recordQueries(
+        withIds([178, 179], (sql) =>
+          sql.includes('tree_count')
+            ? [{ tree_count: '50001', st_asgeojson: treeNearE }]
+            : [
+                {
+                  st_asgeojson: '{"type":"Point","coordinates":[38.31,-4.79]}',
+                },
+              ],
+        ),
+      );
+
+      const nearest = await repo.getNearest({
+        ...point,
+        organization_id: '178',
+      });
+
+      expect(nearest).toEqual({ type: 'Point', coordinates: [38.31, -4.79] });
+      const ordered = queries[4];
+      expect(ordered.sql).toContain(
+        'JOIN planter ON trees.planter_id = planter.id',
+      );
+      expect(ordered.sql).toContain(`AND ${organizationIds}`);
+      expect(ordered.sql).not.toMatch(/getEntityRelationshipChildren/i);
+      expect(ordered.bindings).toEqual([[178, 179], 38.3, -4.79]);
+    });
+
+    it('reads the trees in the order of their distance with the ids as one array binding when the map name has more trees than the cap', async () => {
+      const queries = recordQueries(
+        withIds([178, 179], (sql) =>
+          sql.includes('tree_count')
+            ? [{ tree_count: '50001', st_asgeojson: treeNearE }]
+            : [
+                {
+                  st_asgeojson: '{"type":"Point","coordinates":[38.31,-4.79]}',
+                },
+              ],
+        ),
       );
 
       const nearest = await repo.getNearest({ ...point, map_name: 'freetown' });
 
       expect(nearest).toEqual({ type: 'Point', coordinates: [38.31, -4.79] });
-      const ordered = queries[3];
+      const ordered = queries[4];
       expect(ordered.sql).toContain(
         'JOIN planter ON trees.planter_id = planter.id',
       );
-      expect(ordered.sql).toContain(childrenOfMapName);
+      expect(ordered.sql).toContain(`AND ${organizationIds}`);
+      expect(ordered.sql).not.toMatch(/getEntityRelationshipChildren/i);
       expect(ordered.sql).toContain('ST_MakePoint($2, $3)');
-      expect(ordered.bindings).toEqual(['freetown', 38.3, -4.79]);
+      expect(ordered.bindings).toEqual([[178, 179], 38.3, -4.79]);
     });
   });
 
@@ -238,7 +307,11 @@ describe('GisRepository.getNearest at zoom 15 and more', () => {
     });
 
     it('reads the trees of all filters in the order of their distance when there is more than one filter', async () => {
-      const queries = recordQueries(orderedOnly());
+      const queries = recordQueries((sql) =>
+        sql.includes('getEntityRelationshipChildren')
+          ? [{ entity_id: 178 }]
+          : orderedOnly()(sql),
+      );
 
       await repo.getNearest({
         ...point,
@@ -246,11 +319,14 @@ describe('GisRepository.getNearest at zoom 15 and more', () => {
         map_name: 'freetown',
       });
 
-      expect(queries).toHaveLength(4);
-      const ordered = queries[2];
+      expect(queries).toHaveLength(5);
+      expect(queries[2].bindings).toEqual(['freetown']);
+      const ordered = queries[3];
       expect(ordered.sql).toContain('AND trees.planter_id = $1');
-      expect(ordered.sql).toContain('map_name = $2');
-      expect(ordered.bindings).toEqual([1858, 'freetown', 38.3, -4.79]);
+      expect(ordered.sql).toContain(
+        'AND planter.organization_id = ANY(CAST($2 AS integer[]))',
+      );
+      expect(ordered.bindings).toEqual([1858, [178], 38.3, -4.79]);
     });
   });
 

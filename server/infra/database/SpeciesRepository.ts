@@ -1,6 +1,7 @@
 import FilterOptions from 'interfaces/FilterOptions';
 import Species from 'interfaces/Species';
 import BaseRepository from './BaseRepository';
+import { getOrganizationIds } from './organizationIds';
 import Session from './Session';
 
 export default class SpeciesRepository extends BaseRepository<Species> {
@@ -9,7 +10,13 @@ export default class SpeciesRepository extends BaseRepository<Species> {
   }
 
   async getByOrganization(organization_id: number, options: FilterOptions) {
-    const { limit, offset } = options;
+    // the defaults of the routers
+    const { limit = 20, offset = 0 } = options;
+    // The ids of the organization and of its child organizations.
+    const organization_ids = await getOrganizationIds(
+      this.session.getDB(),
+      organization_id,
+    );
     const sql = `
       SELECT 
       species_id as id, total, ts.name, ts.desc
@@ -24,23 +31,29 @@ export default class SpeciesRepository extends BaseRepository<Species> {
           id
         FROM planter p
         WHERE
-            p.organization_id in ( SELECT entity_id from getEntityRelationshipChildren(${organization_id}))
+            p.organization_id = ANY(CAST(:organization_ids AS integer[]))
       )
       OR
-        ss.planting_organization_id = ${organization_id}
+        ss.planting_organization_id = :organization_id
       GROUP BY ss.species_id
       ) s_count
       JOIN tree_species ts
       ON ts.id = s_count.species_id
       ORDER BY total DESC
-      LIMIT ${limit}
-      OFFSET ${offset}
+      LIMIT :limit
+      OFFSET :offset
     `;
-    const object = await this.session.getDB().raw(sql);
+    const object = await this.session
+      .getDB()
+      .raw(sql, { organization_ids, organization_id, limit, offset });
     return object.rows;
   }
 
   async countByOrganization(organization_id: number) {
+    const organization_ids = await getOrganizationIds(
+      this.session.getDB(),
+      organization_id,
+    );
     const totalSql = `
     SELECT 
       species_id as id, total, ts.name, ts.desc
@@ -55,10 +68,10 @@ export default class SpeciesRepository extends BaseRepository<Species> {
           id
         FROM planter p
         WHERE
-            p.organization_id in ( SELECT entity_id from getEntityRelationshipChildren(${organization_id}))
+            p.organization_id = ANY(CAST(:organization_ids AS integer[]))
       )
       OR
-        ss.planting_organization_id = ${organization_id}
+        ss.planting_organization_id = :organization_id
       GROUP BY ss.species_id
       ) s_count
       JOIN tree_species ts
@@ -66,7 +79,9 @@ export default class SpeciesRepository extends BaseRepository<Species> {
       ORDER BY total DESC
 
     `;
-    const total = await this.session.getDB().raw(totalSql);
+    const total = await this.session
+      .getDB()
+      .raw(totalSql, { organization_ids, organization_id });
     return parseInt(total.rows.length);
   }
 
