@@ -1,11 +1,29 @@
+import { Knex } from 'knex';
 import log from 'loglevel';
 import Session from './Session';
 
-// The settings of `nearest` at zoom 15 and more (see the README).
+// The settings of `nearest` (see the README).
 const DEFAULT_FILTER_TREE_CAP = 50000;
 const DEFAULT_TIME_LIMIT_MS = 5000;
 // The error code of PostgreSQL for a stopped statement (query_canceled).
 const QUERY_CANCELED = '57014';
+// `nearest` at zoom 11 and less: the center of the nearest region of the
+// zoom level. The bindings: the zoom level, the longitude, the latitude.
+const NEAREST_REGION_CENTER = `
+  SELECT ST_AsGeoJSON(centroid) AS st_asgeojson
+  FROM active_tree_region
+  WHERE zoom_level = ?
+  ORDER BY active_tree_region.centroid <-> ST_SetSRID(ST_MakePoint(?, ?), 4326)
+  LIMIT 1
+`;
+// `nearest` at zoom 12 to 14: the nearest cluster. The bindings: the
+// longitude, the latitude.
+const NEAREST_CLUSTER = `
+  SELECT ST_AsGeoJSON(location) AS st_asgeojson
+  FROM clusters
+  ORDER BY location <-> ST_SetSRID(ST_MakePoint(?, ?), 4326)
+  LIMIT 1
+`;
 const JOIN_PLANTER = 'JOIN planter ON trees.planter_id = planter.id';
 const ORGANIZATION_CHILDREN =
   'planter.organization_id IN (SELECT children.entity_id FROM getEntityRelationshipChildren(?) AS children)';
@@ -74,6 +92,13 @@ function treeFilter(params): TreeFilter {
   return filter;
 }
 
+// The GeoJSON point of the first row, or null when there is no row.
+function firstPoint(rows: { st_asgeojson: string | null }[]): unknown {
+  return rows.length > 0 && rows[0].st_asgeojson
+    ? JSON.parse(rows[0].st_asgeojson)
+    : null;
+}
+
 export default class GisRepository {
   session: Session;
 
@@ -89,37 +114,14 @@ export default class GisRepository {
     if (zoom_level >= 15) {
       return this.getNearestTree(lng, lat, treeFilter(params));
     }
-    let sql;
-    if (zoom_level <= 11) {
-      sql = `
-    SELECT
-      ST_ASGeoJson(centroid)
-    FROM
-      active_tree_region
-    WHERE 
-      zoom_level = ${zoom_level}
-    ORDER BY
-      active_tree_region.centroid <->
-      ST_SetSRID(ST_MakePoint(${lng}, ${lat}),4326)
-    LIMIT 1;
-    `;
-    } else if (zoom_level < 15 && zoom_level > 11) {
-      sql = `
-  SELECT
-    ST_ASGeoJson(location)
-  FROM
-    clusters
-  ORDER BY
-    location <->
-    ST_SetSRID(ST_MakePoint(${lng}, ${lat}),4326)
-  LIMIT 1;
-    `;
-    }
-    const result = await this.session.getDB().raw(sql);
-    // {"st_asgeojson":"{\"type\":\"Point\",\"coordinates\":[39.1089215842116,-5.12839483715479]}"}
-    return result.rows.length > 0
-      ? JSON.parse(result.rows[0].st_asgeojson)
-      : null;
+    const [sql, bindings] =
+      zoom_level <= 11
+        ? [NEAREST_REGION_CENTER, [zoom_level, lng, lat]]
+        : [NEAREST_CLUSTER, [lng, lat]];
+    return this.withTimeLimit(async (trx) => {
+      const result = await trx.raw(sql, bindings);
+      return firstPoint(result.rows);
+    });
   }
 
   // The nearest tree at zoom 15 and more. One planter, organization or map
@@ -136,28 +138,20 @@ export default class GisRepository {
       process.env.NEAREST_FILTER_TREE_CAP,
       DEFAULT_FILTER_TREE_CAP,
     );
-    const limitMs = readSetting(
-      process.env.NEAREST_TIME_LIMIT_MS,
-      DEFAULT_TIME_LIMIT_MS,
-    );
     const joins = filter.joins.join(' ');
     const conditions = filter.conditions
       .map((condition) => `AND ${condition}`)
       .join(' ');
-    try {
-      return await this.session.getDB().transaction(async (trx) => {
-        await trx.raw("SELECT set_config('statement_timeout', ?, true)", [
-          String(limitMs),
-        ]);
-        if (filter.planters) {
-          // The trees of the filter first, up to the cap. The planters of the
-          // filter are one step (a MATERIALIZED CTE), and the trees of each
-          // planter come through the index of trees.planter_id. With a join
-          // and a LIMIT, the planner can read the whole trees table instead.
-          // A LIMIT with no ORDER BY is enough here: above the cap, the read
-          // only counts; below the cap, it reads all trees of the filter.
-          const result = await trx.raw(
-            `
+    return this.withTimeLimit(async (trx) => {
+      if (filter.planters) {
+        // The trees of the filter first, up to the cap. The planters of the
+        // filter are one step (a MATERIALIZED CTE), and the trees of each
+        // planter come through the index of trees.planter_id. With a join
+        // and a LIMIT, the planner can read the whole trees table instead.
+        // A LIMIT with no ORDER BY is enough here: above the cap, the read
+        // only counts; below the cap, it reads all trees of the filter.
+        const result = await trx.raw(
+          `
           WITH filter_planters AS MATERIALIZED (
             ${filter.planters.sql}
           ),
@@ -182,15 +176,15 @@ export default class GisRepository {
               LIMIT 1
             ) AS st_asgeojson
           `,
-            [filter.planters.binding, cap + 1, cap + 1, lng, lat],
-          );
-          const row = result.rows[0];
-          if (Number(row.tree_count) <= cap) {
-            return row.st_asgeojson ? JSON.parse(row.st_asgeojson) : null;
-          }
+          [filter.planters.binding, cap + 1, cap + 1, lng, lat],
+        );
+        const row = result.rows[0];
+        if (Number(row.tree_count) <= cap) {
+          return row.st_asgeojson ? JSON.parse(row.st_asgeojson) : null;
         }
-        const ordered = await trx.raw(
-          `
+      }
+      const ordered = await trx.raw(
+        `
         SELECT ST_AsGeoJSON(trees.estimated_geometric_location) AS st_asgeojson
         FROM trees
         ${joins}
@@ -199,11 +193,27 @@ export default class GisRepository {
         ORDER BY trees.estimated_geometric_location <-> ST_SetSRID(ST_MakePoint(?, ?), 4326)
         LIMIT 1
         `,
-          [...filter.bindings, lng, lat],
-        );
-        return ordered.rows.length > 0
-          ? JSON.parse(ordered.rows[0].st_asgeojson)
-          : null;
+        [...filter.bindings, lng, lat],
+      );
+      return firstPoint(ordered.rows);
+    });
+  }
+
+  // Runs the statements of `search` in one transaction with the time limit
+  // of `nearest`. At the limit, the answer is null and the log gets a line.
+  private async withTimeLimit(
+    search: (trx: Knex.Transaction) => Promise<unknown>,
+  ): Promise<unknown> {
+    const limitMs = readSetting(
+      process.env.NEAREST_TIME_LIMIT_MS,
+      DEFAULT_TIME_LIMIT_MS,
+    );
+    try {
+      return await this.session.getDB().transaction(async (trx) => {
+        await trx.raw("SELECT set_config('statement_timeout', ?, true)", [
+          String(limitMs),
+        ]);
+        return search(trx);
       });
     } catch (error) {
       if ((error as { code?: unknown }).code !== QUERY_CANCELED) {

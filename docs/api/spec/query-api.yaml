@@ -917,9 +917,11 @@ paths:
       summary: get the nearest tree or cluster to a point, for the arrow of the web map
       operationId: get-gis-location-nearest
       description: |-
-        At zoom level 15 and more, the answer is the nearest active tree that matches the filters, at any distance. Each database statement of this search has a time limit (`NEAREST_TIME_LIMIT_MS`, default 5000 ms; see the README). At the limit, `nearest` is null.
+        At zoom level 15 and more, the answer is the nearest active tree that matches the filters, at any distance.
 
         At zoom level 12 to 14, the answer is the nearest cluster. At zoom level 11 and less, it is the center of the nearest region of that zoom level. At these zoom levels the filters have no effect.
+
+        At each zoom level, each database statement of this search has a time limit (`NEAREST_TIME_LIMIT_MS`, default 5000 ms; see the README). At the limit, `nearest` is null.
       responses:
         '200':
           description: OK. `nearest` is null when no tree matches the filters, or when the search stops at its time limit.

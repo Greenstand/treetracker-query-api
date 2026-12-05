@@ -3,22 +3,54 @@ import mockDb from 'mock-knex';
 import GisRepository from './GisRepository';
 import Session from './Session';
 
-describe('GisRepository.getNearest at zoom 15 and more', () => {
-  const session = new Session();
-  const repo = new GisRepository(session);
-  // eslint-disable-next-line
-  var tracker = require('mock-knex').getTracker();
+const tracker = mockDb.getTracker();
 
+type Answer = Record<string, unknown>[];
+
+// Records the SQL (with its whitespace made single spaces) and the bindings
+// of each query. `answer` gives the rows for each SQL, or an error for the
+// query.
+function recordQueries(answer: (sql: string) => Answer | Error) {
+  const queries: { sql: string; bindings: unknown[] }[] = [];
+  tracker.on('query', (query) => {
+    const sql = query.sql.replace(/\s+/g, ' ').trim();
+    queries.push({ sql, bindings: query.bindings });
+    const rows = answer(sql);
+    if (rows instanceof Error) {
+      query.reject(rows);
+    } else {
+      query.response({ rows });
+    }
+  });
+  return queries;
+}
+
+// The error of PostgreSQL for a statement that it stopped at its
+// statement_timeout.
+function stoppedAtTheLimit() {
+  return Object.assign(
+    new Error('canceling statement due to statement timeout'),
+    { code: '57014' },
+  );
+}
+
+// A repository on a session whose database is mocked for each test.
+function mockedRepository() {
+  const session = new Session();
   beforeEach(() => {
     mockDb.mock(session.getDB());
     tracker.install();
   });
-
   afterEach(() => {
     tracker.uninstall();
     mockDb.unmock(session.getDB());
     jest.restoreAllMocks();
   });
+  return new GisRepository(session);
+}
+
+describe('GisRepository.getNearest at zoom 15 and more', () => {
+  const repo = mockedRepository();
 
   const point = { zoom_level: '16', lat: '-4.79', lng: '38.3' };
   // Step 1 reads the planters of the filter as one step, then the trees of
@@ -26,35 +58,6 @@ describe('GisRepository.getNearest at zoom 15 and more', () => {
   const firstRead = (planters: string) =>
     `WITH filter_planters AS MATERIALIZED ( ${planters} ), filter_trees AS MATERIALIZED ( SELECT planter_trees.estimated_geometric_location FROM filter_planters CROSS JOIN LATERAL ( SELECT trees.estimated_geometric_location FROM trees WHERE trees.planter_id = filter_planters.id AND trees.active = true LIMIT $2 ) AS planter_trees LIMIT $3 )`;
   const treeNearE = '{"type":"Point","coordinates":[38.57,-4.79]}';
-
-  type Answer = Record<string, unknown>[];
-
-  // Records the SQL (with its whitespace made single spaces) and the
-  // bindings of each query. `answer` gives the rows for each SQL, or an
-  // error for the query.
-  function recordQueries(answer: (sql: string) => Answer | Error) {
-    const queries: { sql: string; bindings: unknown[] }[] = [];
-    tracker.on('query', (query) => {
-      const sql = query.sql.replace(/\s+/g, ' ').trim();
-      queries.push({ sql, bindings: query.bindings });
-      const rows = answer(sql);
-      if (rows instanceof Error) {
-        query.reject(rows);
-      } else {
-        query.response({ rows });
-      }
-    });
-    return queries;
-  }
-
-  // The error of PostgreSQL for a statement that it stopped at its
-  // statement_timeout.
-  function stoppedAtTheLimit() {
-    return Object.assign(
-      new Error('canceling statement due to statement timeout'),
-      { code: '57014' },
-    );
-  }
 
   // The answer of the read of the trees of a filter, up to the cap.
   function filterTrees(treeCount: number, nearest: string | null) {
@@ -363,5 +366,109 @@ describe('GisRepository.getNearest at zoom 15 and more', () => {
 
       expect(queries[1].bindings).toEqual(['0']);
     });
+  });
+});
+
+describe('GisRepository.getNearest at zoom 14 and less', () => {
+  const repo = mockedRepository();
+
+  // The default world view of the web map sends zoom 2.
+  const worldView = { zoom_level: '2', lat: '20', lng: '17.5' };
+  const regionCenter = '{"type":"Point","coordinates":[8.1,7.2]}';
+  const nearestOnly = (sql: string): Answer =>
+    sql.startsWith('SELECT ST_AsGeoJSON')
+      ? [{ st_asgeojson: regionCenter }]
+      : [];
+
+  it('sets the time limit in a transaction at zoom 11 and less, then reads the nearest region center of that zoom level, with the zoom and the point as bindings', async () => {
+    const queries = recordQueries(nearestOnly);
+
+    const nearest = await repo.getNearest(worldView);
+
+    expect(nearest).toEqual({ type: 'Point', coordinates: [8.1, 7.2] });
+    expect(queries.map((q) => q.sql.split(' ')[0])).toEqual([
+      'BEGIN;',
+      'SELECT',
+      'SELECT',
+      'COMMIT;',
+    ]);
+    expect(queries[1].sql).toBe(
+      "SELECT set_config('statement_timeout', $1, true)",
+    );
+    expect(queries[1].bindings).toEqual(['5000']);
+    expect(queries[2].sql).toBe(
+      'SELECT ST_AsGeoJSON(centroid) AS st_asgeojson FROM active_tree_region WHERE zoom_level = $1 ORDER BY active_tree_region.centroid <-> ST_SetSRID(ST_MakePoint($2, $3), 4326) LIMIT 1',
+    );
+    expect(queries[2].bindings).toEqual([2, 17.5, 20]);
+  });
+
+  it('sets the time limit in a transaction at zoom 12 to 14, then reads the nearest cluster, with the point as bindings', async () => {
+    const queries = recordQueries(nearestOnly);
+
+    const nearest = await repo.getNearest({ ...worldView, zoom_level: '13' });
+
+    expect(nearest).toEqual({ type: 'Point', coordinates: [8.1, 7.2] });
+    expect(queries.map((q) => q.sql.split(' ')[0])).toEqual([
+      'BEGIN;',
+      'SELECT',
+      'SELECT',
+      'COMMIT;',
+    ]);
+    expect(queries[1].sql).toBe(
+      "SELECT set_config('statement_timeout', $1, true)",
+    );
+    expect(queries[1].bindings).toEqual(['5000']);
+    expect(queries[2].sql).toBe(
+      'SELECT ST_AsGeoJSON(location) AS st_asgeojson FROM clusters ORDER BY location <-> ST_SetSRID(ST_MakePoint($1, $2), 4326) LIMIT 1',
+    );
+    expect(queries[2].bindings).toEqual([17.5, 20]);
+  });
+
+  it.each([
+    ['0', 'FROM active_tree_region'],
+    ['11', 'FROM active_tree_region'],
+    ['12', 'FROM clusters'],
+    ['14', 'FROM clusters'],
+    ['15', 'FROM trees'],
+  ])('at zoom %s, reads %s with the time limit', async (zoom, from) => {
+    const queries = recordQueries(() => []);
+
+    await repo.getNearest({ ...worldView, zoom_level: zoom });
+
+    expect(queries[1].bindings).toEqual(['5000']);
+    expect(queries[2].sql).toContain(from);
+  });
+
+  it('answers null and writes one log line without the point when the database stops the statement at the limit', async () => {
+    const warn = jest.spyOn(log, 'warn').mockImplementation(() => undefined);
+    const queries = recordQueries((sql) =>
+      sql.startsWith('SELECT ST_AsGeoJSON') ? stoppedAtTheLimit() : [],
+    );
+
+    const nearest = await repo.getNearest(worldView);
+
+    expect(nearest).toBeNull();
+    expect(queries.map((q) => q.sql.split(' ')[0])).toEqual([
+      'BEGIN;',
+      'SELECT',
+      'SELECT',
+      'ROLLBACK',
+    ]);
+    const lines = warn.mock.calls.map((call) => call.join(' '));
+    expect(lines).toEqual(['nearest: stopped at the time limit of 5000 ms']);
+  });
+
+  it('fails the request for any other database error', async () => {
+    recordQueries((sql) =>
+      sql.startsWith('SELECT ST_AsGeoJSON')
+        ? Object.assign(new Error('relation does not exist'), {
+            code: '42P01',
+          })
+        : [],
+    );
+
+    await expect(
+      repo.getNearest({ ...worldView, zoom_level: '13' }),
+    ).rejects.toMatchObject({ code: '42P01' });
   });
 });
