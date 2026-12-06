@@ -1,3 +1,10 @@
+## [1.75.15](https://github.com/Greenstand/treetracker-query-api/compare/v1.75.14...v1.75.15) (2026-12-06)
+
+### Performance Improvements
+
+- answer the trees of a large organization from a kept total and an early-stop list ([0c228dc](https://github.com/Greenstand/treetracker-query-api/commit/0c228dc5223c02ad4a5a4633aac1a948e97dabfc)), closes [Greenstand/treetracker-web-map-client#1922](https://github.com/Greenstand/treetracker-web-map-client/issues/1922)
+- keep the total of a large organization for 24 hours ([b0007bb](https://github.com/Greenstand/treetracker-query-api/commit/b0007bb5e1abeab512e5b86f2b4a462a5512917f)), closes [Greenstand/treetracker-web-map-client#1922](https://github.com/Greenstand/treetracker-web-map-client/issues/1922)
+
 ## [1.75.14](https://github.com/Greenstand/treetracker-query-api/compare/v1.75.13...v1.75.14) (2026-12-05)
 
 ### Performance Improvements
