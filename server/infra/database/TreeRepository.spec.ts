@@ -319,7 +319,7 @@ describe('TreeRepository', () => {
         }
       });
       await repo.getPageByOrganization(178, { limit: 1, offset: 0 });
-      now.mockReturnValue(start + 60 * 60 * 1000);
+      now.mockReturnValue(start + 24 * 60 * 60 * 1000);
       total = 3290000;
       queries.length = 0;
 

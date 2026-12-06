@@ -8,7 +8,7 @@ export const ORGANIZATION_TOTAL_MIN = 100000;
 
 // A kept total is fresh for this time. After it, the next call gets the kept
 // total at once and starts one new count in the background.
-export const ORGANIZATION_TOTAL_MAX_AGE_MS = 60 * 60 * 1000;
+export const ORGANIZATION_TOTAL_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
 // After a failed count in the background, the next try waits this time.
 export const ORGANIZATION_TOTAL_RETRY_MS = 5 * 60 * 1000;

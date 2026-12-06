@@ -66,9 +66,9 @@ describe('organizationTotals', () => {
     expect(count).toHaveBeenCalledTimes(2);
   });
 
-  describe('an entry older than 1 hour', () => {
+  describe('an entry older than 24 hours', () => {
     const start = Date.UTC(2026, 11, 6, 3, 0, 0);
-    const hour = 60 * 60 * 1000;
+    const day = 24 * 60 * 60 * 1000;
     let now: jest.SpyInstance<number, []>;
     // Lets the promises of a background count finish.
     const settle = () => new Promise((resolve) => setImmediate(resolve));
@@ -77,11 +77,11 @@ describe('organizationTotals', () => {
       now = jest.spyOn(Date, 'now').mockReturnValue(start);
     });
 
-    it('is fresh up to 1 hour: no new count', async () => {
+    it('is fresh up to 24 hours: no new count', async () => {
       const count = jest.fn().mockResolvedValue(3285671);
       await getOrganizationTotal(178, count);
 
-      now.mockReturnValue(start + hour - 1);
+      now.mockReturnValue(start + day - 1);
       await getOrganizationTotal(178, count);
       await settle();
 
@@ -100,7 +100,7 @@ describe('organizationTotals', () => {
             }),
         );
       await getOrganizationTotal(178, count);
-      now.mockReturnValue(start + hour);
+      now.mockReturnValue(start + day);
 
       const old = await getOrganizationTotal(178, count);
       const again = await getOrganizationTotal(178, count);
@@ -134,7 +134,7 @@ describe('organizationTotals', () => {
         )
         .mockResolvedValueOnce(3290000);
       await getOrganizationTotal(178, count);
-      now.mockReturnValue(start + hour);
+      now.mockReturnValue(start + day);
 
       await getOrganizationTotal(178, count);
       await settle();
@@ -142,13 +142,13 @@ describe('organizationTotals', () => {
       expect(warn).toHaveBeenCalledWith(
         expect.stringMatching(/organization 178.*kept total 3285671/),
       );
-      now.mockReturnValue(start + hour + 5 * 60 * 1000 - 1);
+      now.mockReturnValue(start + day + 5 * 60 * 1000 - 1);
       const stillOld = await getOrganizationTotal(178, count);
       await settle();
       expect(stillOld.total).toBe(3285671);
       expect(count).toHaveBeenCalledTimes(2);
 
-      now.mockReturnValue(start + hour + 5 * 60 * 1000);
+      now.mockReturnValue(start + day + 5 * 60 * 1000);
       await getOrganizationTotal(178, count);
       await settle();
       const fresh = await getOrganizationTotal(178, count);
@@ -162,7 +162,7 @@ describe('organizationTotals', () => {
       noteWalkFindsTooFew(2005);
 
       const noted = await getOrganizationTotal(2005, count);
-      now.mockReturnValue(start + hour);
+      now.mockReturnValue(start + day);
       await getOrganizationTotal(2005, count);
       await settle();
       const recounted = await getOrganizationTotal(2005, count);
@@ -179,7 +179,7 @@ describe('organizationTotals', () => {
         .mockResolvedValueOnce(90000)
         .mockResolvedValueOnce(90001);
       await getOrganizationTotal(1333, count);
-      now.mockReturnValue(start + hour);
+      now.mockReturnValue(start + day);
 
       await getOrganizationTotal(1333, count);
       await settle();
