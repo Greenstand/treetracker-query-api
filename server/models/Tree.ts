@@ -21,14 +21,6 @@ function getByFilter(
   treeRepository: TreeRepository,
 ): (filter: Filter, options: FilterOptions) => Promise<Tree[]> {
   return async function (filter: Filter, options: FilterOptions) {
-    if (filter.organization_id) {
-      log.warn('using org filter...');
-      const trees = await treeRepository.getByOrganization(
-        filter.organization_id,
-        options,
-      );
-      return trees;
-    }
     if (filter.date_range) {
       log.warn('using date range filter...');
       const trees = await treeRepository.getByDateRange(
@@ -65,15 +57,6 @@ function countByFilter(
   treeRepository: TreeRepository,
 ): (filter: Filter, options: FilterOptions) => Promise<number> {
   return async function (filter: Filter, options: FilterOptions) {
-    if (filter.organization_id) {
-      log.warn('using org filter...');
-      const total = await treeRepository.getByOrganization(
-        filter.organization_id,
-        options,
-        true,
-      );
-      return total;
-    }
     if (filter.date_range) {
       log.warn('using date range filter...');
       const total = await treeRepository.getByDateRange(
@@ -112,6 +95,29 @@ function countByFilter(
   };
 }
 
+// A page of trees and their total. The trees of an organization come from one
+// method with their total, because the page of a large organization depends
+// on its total. The other filters list first, then count.
+function getPageByFilter(
+  treeRepository: TreeRepository,
+): (
+  filter: Filter,
+  options: FilterOptions,
+) => Promise<{ trees: Tree[]; total: number }> {
+  return async function getPage(filter: Filter, options: FilterOptions) {
+    if (filter.organization_id) {
+      log.warn('using org filter...');
+      return treeRepository.getPageByOrganization(
+        filter.organization_id,
+        options,
+      );
+    }
+    const trees = await getByFilter(treeRepository)(filter, options);
+    const total = await countByFilter(treeRepository)(filter, options);
+    return { trees, total };
+  };
+}
+
 /*
  featured tree, some highlighted tree, for a tempororily solution
  we just put the newest, verified tree
@@ -139,7 +145,6 @@ function getFeaturedTreeDepricated(treeRepository: TreeRepository) {
 export default {
   getById: delegateRepository<TreeRepository, Tree>('getById'),
   getByUUID: delegateRepository<TreeRepository, Tree>('getByUUID'),
-  getByFilter,
+  getPageByFilter,
   getFeaturedTree: delegateRepository<TreeRepository, Tree>('getFeaturedTree'),
-  countByFilter,
 };

@@ -43,7 +43,9 @@ paths:
                 properties:
                   total:
                     type: integer
-                    description: total count of trees satifiying the query condition
+                    description: |-
+                      total count of trees satifiying the query condition.
+                      With `organization_id`, the total of an organization with 100,000 trees or more can be up to 24 hours old (see "The trees of an organization" in the README).
                   trees:
                     type: array
                     items:
@@ -78,7 +80,7 @@ paths:
             type: integer
           in: query
           name: organization_id
-          description: Filter by org id
+          description: Filter by org id. The trees of the organization and of its child organizations, in the order of the tree id.
         - schema:
             type: string
           in: query
