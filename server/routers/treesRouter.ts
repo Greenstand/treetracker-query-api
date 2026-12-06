@@ -119,12 +119,15 @@ router.get(
       filter.geoJsonArr = JSON.parse(decodeURIComponent(geoJsonStr));
     }
 
-    const result = await TreeModel.getByFilter(repo)(filter, options);
+    const { trees, total } = await TreeModel.getPageByFilter(repo)(
+      filter,
+      options,
+    );
     res.send({
-      total: await TreeModel.countByFilter(repo)(filter, options),
+      total,
       offset,
       limit,
-      trees: result,
+      trees,
     });
     res.end();
   }),
