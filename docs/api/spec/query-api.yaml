@@ -45,7 +45,7 @@ paths:
                     type: integer
                     description: |-
                       total count of trees satifiying the query condition.
-                      With `organization_id`, the total of an organization with 100,000 trees or more can be up to 24 hours old (see "The trees of an organization" in the README).
+                      With `organization_id`, the total of an organization with 100,000 trees or more comes from a count that the process keeps. It is usually less than 24 hours old, but it can be days old when nobody asks for the organization for a long time, or when its counts fail (see "The trees of an organization" in the README).
                   trees:
                     type: array
                     items:
