@@ -4,6 +4,7 @@ import ContractRepository from 'infra/database/ContractRepository';
 import Session from 'infra/database/Session';
 import { handlerWrapper, queryFormatter } from './utils';
 import ContractModel from '../models/Contract';
+import { publicContract } from '../models/publicFields';
 
 const router = express.Router();
 
@@ -26,9 +27,10 @@ router.get(
         // defaults
         limit: Joi.number().integer().min(1).max(20000),
         offset: Joi.number().integer().min(0),
-        whereNulls: Joi.array(),
-        whereNotNulls: Joi.array(),
-        whereIns: Joi.array(),
+        // queryFormatter sets these 3 to an empty list.
+        whereNulls: Joi.array().max(0),
+        whereNotNulls: Joi.array().max(0),
+        whereIns: Joi.array().max(0),
       }),
     );
     const { ...rest } = req.query;
@@ -49,7 +51,7 @@ router.get(
     const repo = new ContractRepository(new Session());
     const exe = ContractModel.getById(repo);
     const result = await exe(req.params.id);
-    res.send(result);
+    res.send(publicContract(result));
     res.end();
   }),
 );
@@ -73,9 +75,10 @@ router.get(
         // defaults
         limit: Joi.number().integer().min(1).max(20000),
         offset: Joi.number().integer().min(0),
-        whereNulls: Joi.array(),
-        whereNotNulls: Joi.array(),
-        whereIns: Joi.array(),
+        // queryFormatter sets these 3 to an empty list.
+        whereNulls: Joi.array().max(0),
+        whereNotNulls: Joi.array().max(0),
+        whereIns: Joi.array().max(0),
       }),
     );
     const {
@@ -92,7 +95,7 @@ router.get(
     const result = await exe({ ...rest, sort }, { limit, offset });
     const count = await ContractModel.getCount(repo)({ ...rest });
     res.send({
-      contracts: result,
+      contracts: result.map(publicContract),
       total: Number(count),
       offset,
       limit,

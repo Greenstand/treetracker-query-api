@@ -3,18 +3,26 @@ import Organization from 'interfaces/Organization';
 import HttpError from 'utils/HttpError';
 import BaseRepository from './BaseRepository';
 import patch, { PATCH_TYPE } from './patch';
+import {
+  columnsOf,
+  ENTITY_COLUMNS,
+  STAKEHOLDER_COLUMNS,
+} from './publicColumns';
 import Session from './Session';
+
+const entityColumns = columnsOf('entity', ENTITY_COLUMNS);
 
 export default class OrganizationRepositoryV2 extends BaseRepository<Organization> {
   constructor(session: Session) {
     super('stakeholder.stakeholder', session);
+    this.columns = STAKEHOLDER_COLUMNS;
   }
 
   async getByPlanter(planter_id: number, options: FilterOptions) {
     const { limit, offset } = options;
     const sql = `
       SELECT
-      entity.*,
+      ${entityColumns},
       l.country_id, l.country_name, l.continent_id, l.continent_name
       FROM entity
       LEFT JOIN webmap.organization_location l ON l.id = entity.id
@@ -36,7 +44,7 @@ export default class OrganizationRepositoryV2 extends BaseRepository<Organizatio
     const { limit, offset } = options;
     const sql = `
       SELECT
-      entity.*,
+      ${entityColumns},
       l.country_id, l.country_name, l.continent_id, l.continent_name
       FROM entity
       LEFT JOIN webmap.organization_location l ON l.id = entity.id
@@ -57,7 +65,7 @@ export default class OrganizationRepositoryV2 extends BaseRepository<Organizatio
   async getById(id: string | number) {
     const object = await this.session
       .getDB()
-      .select()
+      .select(...STAKEHOLDER_COLUMNS)
       .from(this.tableName)
       .where('id', id)
       .first();
@@ -78,7 +86,7 @@ export default class OrganizationRepositoryV2 extends BaseRepository<Organizatio
 
     const result = await this.session
       .getDB()
-      .select('*')
+      .select(...STAKEHOLDER_COLUMNS)
       .from(this.tableName)
       .whereIn('id', ids)
       .offset(offset)
@@ -111,7 +119,7 @@ export default class OrganizationRepositoryV2 extends BaseRepository<Organizatio
       .getDB()
       .select(
         this.session.getDB().raw(`
-        entity.*,
+        ${entityColumns},
         l.country_id, l.country_name, l.continent_id, l.continent_name
         from entity 
         LEFT JOIN webmap.organization_location l ON l.id = entity.id
@@ -137,7 +145,7 @@ export default class OrganizationRepositoryV2 extends BaseRepository<Organizatio
   async getFeaturedOrganizations() {
     const sql = `
       select 
-        entity.*,
+        ${entityColumns},
       l.country_id, l.country_name, l.continent_id, l.continent_name
       from entity 
       LEFT JOIN webmap.organization_location l ON l.id = entity.id

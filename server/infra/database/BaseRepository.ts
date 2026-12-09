@@ -15,6 +15,9 @@ export default class BaseRepository<T> {
 
   session: Session;
 
+  // The columns that getById and getByFilter select. Empty: all columns.
+  columns: readonly string[] = [];
+
   constructor(tableName: string, session: Session) {
     this.tableName = tableName;
     this.session = session;
@@ -23,7 +26,7 @@ export default class BaseRepository<T> {
   async getById(id: string | number): Promise<T> {
     const object = await this.session
       .getDB()
-      .select()
+      .select(...this.columns)
       .table(this.tableName)
       .where('id', id)
       .first();
@@ -80,7 +83,7 @@ export default class BaseRepository<T> {
 
     let promise = this.session
       .getDB()
-      .select()
+      .select(...this.columns)
       .table(this.tableName)
       .where((builder) => whereBuilder(filter, builder));
     if (options && options.limit) {

@@ -5,9 +5,12 @@ import HttpError from 'utils/HttpError';
 import BaseRepository from './BaseRepository';
 import { getOrganizationIds } from './organizationIds';
 import patch, { PATCH_TYPE } from './patch';
+import { columnsOf, PLANTER_COLUMNS } from './publicColumns';
 import Session from './Session';
 
 type Filter = Partial<{ organization_id: number }>;
+
+const planterColumns = columnsOf('planter', PLANTER_COLUMNS);
 
 export default class PlanterRepository extends BaseRepository<Planter> {
   constructor(session: Session) {
@@ -19,7 +22,7 @@ export default class PlanterRepository extends BaseRepository<Planter> {
       .getDB()
       .select(
         this.session.getDB().raw(`
-        planter.*,
+        ${planterColumns},
       l.country_id, l.country_name, l.continent_id, l.continent_name,
         planter_registrations.created_at as created_at
         from planter
@@ -60,7 +63,7 @@ export default class PlanterRepository extends BaseRepository<Planter> {
     // page is stable.
     const sql = `
       SELECT
-        planter.*,
+        ${planterColumns},
         planter_registrations.created_at,
       l.country_id, l.country_name, l.continent_id, l.continent_name
       FROM planter
@@ -73,7 +76,7 @@ export default class PlanterRepository extends BaseRepository<Planter> {
       WHERE planter.organization_id = ANY(CAST(:organization_ids AS integer[]))
       ${
         options.orderBy
-          ? `order by ${options.orderBy.column} ${options.orderBy.direction}`
+          ? `order by ${options.orderBy.column} ${options.orderBy.direction}, planter.id`
           : 'ORDER BY planter.id'
       }
       LIMIT :limit
@@ -118,7 +121,7 @@ export default class PlanterRepository extends BaseRepository<Planter> {
     const { limit, offset } = options;
     const sql = `
       SELECT
-        planter.*,
+        ${planterColumns},
         planter_registrations.created_at,
       l.country_id, l.country_name, l.continent_id, l.continent_name
       FROM planter
@@ -128,7 +131,7 @@ export default class PlanterRepository extends BaseRepository<Planter> {
       LEFT JOIN webmap.planter_location l ON l.id = planter.id
       ${
         options.orderBy
-          ? `order by ${options.orderBy.column} ${options.orderBy.direction}`
+          ? `order by ${options.orderBy.column} ${options.orderBy.direction}, planter.id`
           : ''
       }
       LIMIT ${limit}
@@ -142,15 +145,15 @@ export default class PlanterRepository extends BaseRepository<Planter> {
     const { limit, offset } = options;
     const sql = `
       SELECT
-        planter.*,
+        ${planterColumns},
         planter_registrations.created_at,
       l.country_id, l.country_name, l.continent_id, l.continent_name
       FROM planter
       LEFT JOIN planter_registrations
            ON planter.id = planter_registrations.planter_id
            AND planter_registrations.created_at = (Select Min(created_at) from planter_registrations as planter_reg where planter_reg.planter_id=planter.id)      LEFT JOIN webmap.planter_location l ON l.id = planter.id
-      WHERE planter.first_name LIKE '${keyword}%' OR planter.last_name LIKE '${keyword}%'
-      ORDER BY planter.first_name, planter.last_name
+      WHERE planter.first_name LIKE '${keyword}%'
+      ORDER BY planter.first_name, LEFT(planter.last_name, 1), planter.id
       LIMIT ${limit}
       OFFSET ${offset}
     `;
@@ -176,7 +179,7 @@ export default class PlanterRepository extends BaseRepository<Planter> {
       SELECT
       COUNT(*)
       FROM planter
-      WHERE planter.first_name LIKE '${keyword}%' OR planter.last_name LIKE '${keyword}%'
+      WHERE planter.first_name LIKE '${keyword}%'
     `;
     const total = await this.session.getDB().raw(totalSql);
     return parseInt(total.rows[0].count.toString());
@@ -186,7 +189,7 @@ export default class PlanterRepository extends BaseRepository<Planter> {
     const { limit } = options;
     const sql = `
       select 
-        planter.*,
+        ${planterColumns},
       l.country_id, l.country_name, l.continent_id, l.continent_name
       from planter 
       LEFT JOIN webmap.planter_location l ON l.id = planter.id

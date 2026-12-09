@@ -122,8 +122,9 @@ describe('PlanterRepository', () => {
         orderBy: { column: 'created_at', direction: 'desc' },
       });
 
-      expect(sql).toMatch(/order by created_at desc\s+LIMIT \$2\s+OFFSET \$3/);
-      expect(sql).not.toMatch(/ORDER BY planter\.id/);
+      expect(sql).toMatch(
+        /order by created_at desc, planter\.id\s+LIMIT \$2\s+OFFSET \$3/,
+      );
     });
   });
 
@@ -141,6 +142,60 @@ describe('PlanterRepository', () => {
       expect(queries[1].sql).not.toMatch(/getEntityRelationshipChildren/i);
       expect(queries[1].sql).toMatch(
         /WHERE planter\.organization_id = ANY\(CAST\(\$1 AS integer\[\]\)\)/,
+      );
+    });
+  });
+
+  describe('getByFilter', () => {
+    it('keeps the order of the request, with the id last, so each page is stable', async () => {
+      let sql = '';
+      tracker.on('query', (query) => {
+        sql = query.sql;
+        query.response({ rows: [] });
+      });
+
+      await repo.getByFilter(
+        {},
+        {
+          limit: 20,
+          offset: 0,
+          orderBy: { column: 'last_name', direction: 'asc' },
+        },
+      );
+
+      expect(sql).toMatch(/order by last_name asc, planter\.id\s+LIMIT/);
+    });
+  });
+
+  describe('getByName and countByName', () => {
+    it('match the keyword with the start of the first name only', async () => {
+      const sqls: string[] = [];
+      tracker.on('query', (query) => {
+        sqls.push(query.sql);
+        query.response({ rows: [{ count: '0' }] });
+      });
+
+      await repo.getByName('Ad', { limit: 20, offset: 0 });
+      await repo.countByName('Ad');
+
+      expect(sqls).toHaveLength(2);
+      sqls.forEach((sql) => {
+        expect(sql).toMatch(/WHERE planter\.first_name LIKE 'Ad%'\s/);
+        expect(sql).not.toMatch(/last_name LIKE/i);
+      });
+    });
+
+    it('sorts by the first name, the first letter of the family name and the id, so each page is stable', async () => {
+      let sql = '';
+      tracker.on('query', (query) => {
+        sql = query.sql;
+        query.response({ rows: [] });
+      });
+
+      await repo.getByName('Ad', { limit: 20, offset: 0 });
+
+      expect(sql).toMatch(
+        /ORDER BY planter\.first_name, LEFT\(planter\.last_name, 1\), planter\.id\s/,
       );
     });
   });

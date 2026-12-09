@@ -1,5 +1,6 @@
 import express from 'express';
 import Joi from 'joi';
+import { publicToken } from 'models/publicFields';
 import TokensModel from 'models/Tokens';
 import { handlerWrapper } from './utils';
 import Session from '../infra/database/Session';
@@ -20,7 +21,7 @@ router.get(
     const repo = new TokensRepository(new Session());
     const exe = TokensModel.getById(repo);
     const result = await exe(req.params.tokenId);
-    res.send(result);
+    res.send(publicToken(result));
     res.end();
   }),
 );
@@ -60,7 +61,7 @@ router.get(
       total: await TokensModel.getCountByFilter(repo)(filter),
       offset,
       limit,
-      tokens: result,
+      tokens: result.map(publicToken),
     });
     res.end();
   }),

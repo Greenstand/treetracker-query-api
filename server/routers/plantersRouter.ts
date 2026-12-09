@@ -5,6 +5,7 @@ import { handlerWrapper } from './utils';
 import PlanterRepository from '../infra/database/PlanterRepository';
 import Session from '../infra/database/Session';
 import PlanterModel from '../models/Planter';
+import { publicPlanter } from '../models/publicFields';
 
 const router = express.Router();
 type Filter = Partial<{ planter_id: number; organization_id: number }>;
@@ -15,10 +16,12 @@ router.get(
     const repo = new PlanterRepository(new Session());
     const result = await PlanterModel.getFeaturedPlanters(repo)({ limit: 10 });
     res.send({
-      planters: result.map((planter) => ({
-        ...planter,
-        links: PlanterModel.getPlanterLinks(planter),
-      })),
+      planters: result.map((planter) =>
+        publicPlanter({
+          ...planter,
+          links: PlanterModel.getPlanterLinks(planter),
+        }),
+      ),
     });
     res.end();
   }),
@@ -31,8 +34,12 @@ router.get(
     const repo = new PlanterRepository(new Session());
     const exe = PlanterModel.getById(repo);
     const result = await exe(req.params.id);
-    result.links = PlanterModel.getPlanterLinks(result);
-    res.send(result);
+    res.send(
+      publicPlanter({
+        ...result,
+        links: PlanterModel.getPlanterLinks(result),
+      }),
+    );
     res.end();
   }),
 );
@@ -47,7 +54,14 @@ router.get(
         organization_id: Joi.number().integer().min(0),
         limit: Joi.number().integer().min(1).max(1000),
         offset: Joi.number().integer().min(0),
-        order_by: Joi.string(),
+        // A sort on a column that the answer does not carry is not public.
+        order_by: Joi.string().valid(
+          'id',
+          'first_name',
+          'last_name',
+          'organization_id',
+          'created_at',
+        ),
         order: Joi.string().valid('asc', 'desc', 'ASC', 'DESC'),
       }),
     );
@@ -75,10 +89,12 @@ router.get(
         total: await PlanterModel.countByName(repo)(keyword),
         offset,
         limit,
-        planters: result.map((planter) => ({
-          ...planter,
-          links: PlanterModel.getPlanterLinks(planter),
-        })),
+        planters: result.map((planter) =>
+          publicPlanter({
+            ...planter,
+            links: PlanterModel.getPlanterLinks(planter),
+          }),
+        ),
       });
       res.end();
     } else {
@@ -87,10 +103,12 @@ router.get(
         total: await PlanterModel.countByFilter(repo)(filter),
         offset,
         limit,
-        planters: result.map((planter) => ({
-          ...planter,
-          links: PlanterModel.getPlanterLinks(planter),
-        })),
+        planters: result.map((planter) =>
+          publicPlanter({
+            ...planter,
+            links: PlanterModel.getPlanterLinks(planter),
+          }),
+        ),
       });
       res.end();
     }

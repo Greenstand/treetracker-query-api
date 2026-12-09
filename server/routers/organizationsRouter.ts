@@ -4,6 +4,7 @@ import { handlerWrapper } from './utils';
 import OrganizationRepository from '../infra/database/OrganizationRepository';
 import Session from '../infra/database/Session';
 import OrganizationModel from '../models/Organization';
+import { publicOrganization } from '../models/publicFields';
 
 type Filter = Partial<{
   planter_id: number;
@@ -22,10 +23,12 @@ router.get(
     res.send({
       // eslint-disable-next-line @typescript-eslint/ban-ts-comment
       // @ts-ignore
-      organizations: result.map((org) => ({
-        ...org,
-        links: OrganizationModel.getOrganizationLinks(org),
-      })),
+      organizations: result.map((org) =>
+        publicOrganization({
+          ...org,
+          links: OrganizationModel.getOrganizationLinks(org),
+        }),
+      ),
     });
     res.end();
   }),
@@ -43,8 +46,12 @@ router.get(
       exe = OrganizationModel.getById(repo);
     }
     const result = await exe(req.params.id);
-    result.links = OrganizationModel.getOrganizationLinks(result);
-    res.send(result);
+    res.send(
+      publicOrganization({
+        ...result,
+        links: OrganizationModel.getOrganizationLinks(result),
+      }),
+    );
     res.end();
   }),
 );
@@ -92,10 +99,12 @@ router.get(
       total: null,
       offset,
       limit,
-      organizations: result.map((organization) => ({
-        ...organization,
-        links: OrganizationModel.getOrganizationLinks(organization),
-      })),
+      organizations: result.map((organization) =>
+        publicOrganization({
+          ...organization,
+          links: OrganizationModel.getOrganizationLinks(organization),
+        }),
+      ),
     });
     res.end();
   }),

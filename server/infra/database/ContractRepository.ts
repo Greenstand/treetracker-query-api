@@ -3,6 +3,12 @@ import ContractFilter from 'interfaces/ContractFilter';
 import FilterOptions from 'interfaces/FilterOptions';
 import HttpError from 'utils/HttpError';
 import BaseRepository from './BaseRepository';
+import {
+  AGREEMENT_COLUMNS,
+  GROWER_ACCOUNT_COLUMNS,
+  jsonObjectOf,
+  STAKEHOLDER_COLUMNS,
+} from './publicColumns';
 import Session from './Session';
 
 export default class ContractRepository extends BaseRepository<Contract> {
@@ -95,15 +101,14 @@ export default class ContractRepository extends BaseRepository<Contract> {
           `
             ${this.tableName}.id,
             ${this.tableName}.status,
-            ${this.tableName}.notes,
             ${this.tableName}.created_at,
             ${this.tableName}.updated_at,
             ${this.tableName}.signed_at,
             ${this.tableName}.closed_at,
             ${this.tableName}.listed,
-            row_to_json(agreement.*) AS agreement,
-            row_to_json(grower_account.*) AS worker,
-            row_to_json(stakeholder.*) AS stakeholder
+            ${jsonObjectOf('agreement', AGREEMENT_COLUMNS)} AS agreement,
+            ${jsonObjectOf('grower_account', GROWER_ACCOUNT_COLUMNS)} AS worker,
+            ${jsonObjectOf('stakeholder', STAKEHOLDER_COLUMNS)} AS stakeholder
           FROM ${this.tableName}
           LEFT JOIN contracts.agreement AS agreement
               ON agreement.id = ${this.tableName}.agreement_id
@@ -164,15 +169,14 @@ export default class ContractRepository extends BaseRepository<Contract> {
         this.session.getDB().raw(`
             ${this.tableName}.id,
             ${this.tableName}.status,
-            ${this.tableName}.notes,
             ${this.tableName}.created_at,
             ${this.tableName}.updated_at,
             ${this.tableName}.signed_at,
             ${this.tableName}.closed_at,
             ${this.tableName}.listed,
-            row_to_json(agreement.*) AS agreement,
-            row_to_json(grower_account.*) AS worker,
-            row_to_json(stakeholder.*) AS stakeholder
+            ${jsonObjectOf('agreement', AGREEMENT_COLUMNS)} AS agreement,
+            ${jsonObjectOf('grower_account', GROWER_ACCOUNT_COLUMNS)} AS worker,
+            ${jsonObjectOf('stakeholder', STAKEHOLDER_COLUMNS)} AS stakeholder
           FROM ${this.tableName}
           LEFT JOIN contracts.agreement AS agreement
               ON agreement.id = ${this.tableName}.agreement_id

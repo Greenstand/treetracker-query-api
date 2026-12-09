@@ -4,6 +4,7 @@ import FilterOptions from 'interfaces/FilterOptions';
 import { handlerWrapper } from './utils';
 import Session from '../infra/database/Session';
 import TreeRepository from '../infra/database/TreeRepository';
+import { publicTree } from '../models/publicFields';
 import TreeModel from '../models/Tree';
 import HttpError from '../utils/HttpError';
 
@@ -32,7 +33,7 @@ router.get(
     const exe = TreeModel.getFeaturedTree(repo);
     const result = await exe();
     res.send({
-      trees: result,
+      trees: result.map(publicTree),
     });
     res.end();
   }),
@@ -57,7 +58,7 @@ router.get(
       throw new HttpError(404, `Can not find trees by id:${result.id}`);
     }
 
-    res.send(result);
+    res.send(publicTree(result));
     res.end();
   }),
 );
@@ -73,7 +74,8 @@ router.get(
         wallet_id: Joi.string().uuid(),
         tag: Joi.string(),
         limit: Joi.number().integer().min(1).max(1000),
-        order_by: Joi.string(),
+        // A sort on a column that the answer does not carry is not public.
+        order_by: Joi.string().valid('id', 'time_created', 'time_updated'),
         desc: Joi.boolean(),
         offset: Joi.number().integer().min(0),
         startDate: Joi.string().regex(/^\d{4}-\d{2}-\d{2}$/),
@@ -127,7 +129,7 @@ router.get(
       total,
       offset,
       limit,
-      trees,
+      trees: trees.map(publicTree),
     });
     res.end();
   }),

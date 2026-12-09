@@ -26,16 +26,6 @@ function getByFilter(
   };
 }
 
-function getSelfiesById(
-  growerAccountRepository: GrowerAccountRepository,
-): (id: string) => Promise<GrowerAccount[]> {
-  return async function (id: string) {
-    log.warn('using planter name filter...');
-    const grower_accounts = await growerAccountRepository.getSelfiesById(id);
-    return grower_accounts;
-  };
-}
-
 function getByName(
   growerAccountRepository: GrowerAccountRepository,
 ): (keyword: string, options: FilterOptions) => Promise<GrowerAccount[]> {
@@ -46,6 +36,26 @@ function getByName(
       options,
     );
     return grower_accounts;
+  };
+}
+
+function getWalletsCount(
+  growerAccountRepository: GrowerAccountRepository,
+): (filter: GrowerAccountFilter) => Promise<{ count: number }> {
+  return async (filter: GrowerAccountFilter) => {
+    const count = await growerAccountRepository.getWalletsCount(filter);
+    return count;
+  };
+}
+
+// The public profile photo only. The check-in photos of the sessions are
+// not public.
+function getSelfiesById(
+  growerAccountRepository: GrowerAccountRepository,
+): (id: string) => Promise<string[]> {
+  return async (id: string) => {
+    const growerAccount = await growerAccountRepository.getById(id);
+    return growerAccount.image_url ? [growerAccount.image_url] : [];
   };
 }
 
@@ -69,40 +79,15 @@ function getFeaturedGrowers(
   };
 }
 
-function getWalletsCount(
-  growerAccountRepository: GrowerAccountRepository,
-): (filter: GrowerAccountFilter) => Promise<{ count: number }> {
-  return async (filter: GrowerAccountFilter) => {
-    const count = await growerAccountRepository.getWalletsCount(filter);
-    return count;
-  };
-}
-
-function getWalletsByFilter(
-  growerAccountRepository: GrowerAccountRepository,
-): (
-  filter: GrowerAccountFilter,
-  options: FilterOptions,
-) => Promise<GrowerAccount[]> {
-  return async (filter: GrowerAccountFilter, options: FilterOptions) => {
-    const result = await growerAccountRepository.getWalletsByFilter(
-      filter,
-      options,
-    );
-    return result.map((obj) => obj.wallet);
-  };
-}
-
 export default {
   getById: delegateRepository<GrowerAccountRepository, GrowerAccount>(
     'getById',
   ),
-  getSelfiesById,
   getCount,
   getByFilter,
   getByName,
+  getSelfiesById,
+  getWalletsCount,
   getGrowerAccountLinks,
   getFeaturedGrowers,
-  getWalletsCount,
-  getWalletsByFilter,
 };
