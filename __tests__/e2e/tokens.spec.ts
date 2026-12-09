@@ -84,7 +84,7 @@ describe('Tokens', () => {
       expect(response.body.tokens[i]).toMatchObject({
         wallet_id: 'bd60973b-2f08-45c5-afb3-7ec018180f17',
         planter_first_name: 'Tristin',
-        planter_last_name: 'Hills',
+        planter_last_name: 'H',
         planter_id: 5429,
       });
     }
@@ -108,7 +108,7 @@ describe('Tokens', () => {
       expect(response.body.tokens[i]).toMatchObject({
         wallet_id: 'bd60973b-2f08-45c5-afb3-7ec018180f17',
         planter_first_name: 'Tristin',
-        planter_last_name: 'Hills',
+        planter_last_name: 'H',
         planter_id: 5429,
       });
     }
@@ -116,7 +116,7 @@ describe('Tokens', () => {
     expect(response.body.tokens[0]).toMatchObject({
       wallet_id: 'bd60973b-2f08-45c5-afb3-7ec018180f17',
       planter_first_name: 'Tristin',
-      planter_last_name: 'Hills',
+      planter_last_name: 'H',
       planter_id: 5429,
       capture_id: '60f2fa61-03ce-4895-8ae8-2987be0ddccb',
     });

@@ -5,6 +5,7 @@ import Tree from 'interfaces/Tree';
 import { handlerWrapper } from './utils';
 import Session from '../infra/database/Session';
 import TreeRepositoryV2 from '../infra/database/TreeRepositoryV2';
+import { publicTree } from '../models/publicFields';
 import TreeModel from '../models/TreeV2';
 
 const router = express.Router();
@@ -23,7 +24,7 @@ router.get(
     const exe = TreeModel.getFeaturedTree(repo);
     const result = await exe();
     res.send({
-      trees: result,
+      trees: result.map(publicTree),
     });
     res.end();
   }),
@@ -36,7 +37,7 @@ router.get(
     const repo = new TreeRepositoryV2(new Session());
     const exe = TreeModel.getById(repo);
     const result = await exe(req.params.id);
-    res.send(result);
+    res.send(publicTree(result));
     res.end();
   }),
 );
@@ -52,7 +53,8 @@ router.get(
         wallet_id: Joi.string().uuid(),
         tag: Joi.string(),
         limit: Joi.number().integer().min(1).max(1000),
-        order_by: Joi.string(),
+        // A sort on a column that the answer does not carry is not public.
+        order_by: Joi.string().valid('id', 'created_at', 'updated_at'),
         desc: Joi.boolean(),
         offset: Joi.number().integer().min(0),
         startDate: Joi.string().regex(/^\d{4}-\d{2}-\d{2}$/),
@@ -97,7 +99,7 @@ router.get(
       total: await TreeModel.countByFilter(repo)(filter, options),
       offset,
       limit,
-      trees: result,
+      trees: result.map(publicTree),
     });
     res.end();
   }),

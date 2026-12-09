@@ -44,7 +44,7 @@ export default class TokensRepository extends BaseRepository<Tokens> {
 
     const wihtPlanterQueryPart1 = `planter.id as planter_id,
       planter.first_name as planter_first_name,
-      planter.last_name as planter_last_name,
+      LEFT(planter.last_name, 1) as planter_last_name,
       planter.image_url as planter_photo_url
     `;
 

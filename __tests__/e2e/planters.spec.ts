@@ -49,10 +49,8 @@ describe('planters', () => {
     expect(response.status).toBe(200);
     expect(response.body.planters).toBeInstanceOf(Array);
     expect(response.body.planters.length <= 1).toBe(true);
-    expect(
-      /^da/.test(response.body.planters[0].first_name) ||
-        /^da/.test(response.body.planters[0].last_name),
-    ).toBe(true);
+    // The keyword matches the start of the first name only.
+    expect(/^da/.test(response.body.planters[0].first_name)).toBe(true);
   });
 
   it('planters/featured', async () => {

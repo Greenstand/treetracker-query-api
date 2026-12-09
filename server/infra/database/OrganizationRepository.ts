@@ -3,18 +3,22 @@ import Organization from 'interfaces/Organization';
 import HttpError from 'utils/HttpError';
 import BaseRepository from './BaseRepository';
 import patch, { PATCH_TYPE } from './patch';
+import { columnsOf, ENTITY_COLUMNS } from './publicColumns';
 import Session from './Session';
+
+const entityColumns = columnsOf('entity', ENTITY_COLUMNS);
 
 export default class OrganizationRepository extends BaseRepository<Organization> {
   constructor(session: Session) {
     super('entity', session);
+    this.columns = ENTITY_COLUMNS;
   }
 
   async getByPlanter(planter_id: number, options: FilterOptions) {
     const { limit, offset } = options;
     const sql = `
       SELECT
-      entity.*,
+      ${entityColumns},
       l.country_id, l.country_name, l.continent_id, l.continent_name
       FROM entity
       LEFT JOIN webmap.organization_location l ON l.id = entity.id
@@ -37,7 +41,7 @@ export default class OrganizationRepository extends BaseRepository<Organization>
       .getDB()
       .select(
         this.session.getDB().raw(`
-          entity.*,
+          ${entityColumns},
           l.country_id, l.country_name, l.continent_id, l.continent_name
           from entity 
           left join webmap.organization_location l on l.id = entity.id
@@ -62,7 +66,7 @@ export default class OrganizationRepository extends BaseRepository<Organization>
       .getDB()
       .select(
         this.session.getDB().raw(`
-        entity.*,
+        ${entityColumns},
         l.country_id, l.country_name, l.continent_id, l.continent_name
         from entity 
         LEFT JOIN webmap.organization_location l ON l.id = entity.id
@@ -88,7 +92,7 @@ export default class OrganizationRepository extends BaseRepository<Organization>
   async getFeaturedOrganizations() {
     const sql = `
       select 
-        entity.*,
+        ${entityColumns},
       l.country_id, l.country_name, l.continent_id, l.continent_name
       from entity 
       LEFT JOIN webmap.organization_location l ON l.id = entity.id
@@ -112,7 +116,7 @@ export default class OrganizationRepository extends BaseRepository<Organization>
     const { limit, offset } = options;
     const sql = `
       SELECT
-        *
+        ${entityColumns}
       FROM entity
       WHERE id IN (${ids})
       LIMIT ${limit}

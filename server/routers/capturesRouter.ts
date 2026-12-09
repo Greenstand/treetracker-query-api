@@ -4,6 +4,7 @@ import CaptureRepository from 'infra/database/CaptureRepository';
 import Session from 'infra/database/Session';
 import { handlerWrapper, queryFormatter } from './utils';
 import CaptureModel from '../models/Capture';
+import { publicCapture } from '../models/publicFields';
 
 const router = express.Router();
 
@@ -29,15 +30,15 @@ router.get(
         tree_id: Joi.string().uuid(),
         species_id: Joi.string().uuid(),
         tag_id: Joi.string().uuid(),
-        device_identifier: Joi.string(),
-        wallet: Joi.string(),
         tokenized: Joi.string(),
-        order_by: Joi.string(),
+        // A sort on a column that the answer does not carry is not public.
+        order_by: Joi.string().valid('captured_at', 'created_at', 'updated_at'),
         order: Joi.string(),
         token_id: Joi.string().uuid(),
-        whereNulls: Joi.array(),
-        whereNotNulls: Joi.array(),
-        whereIns: Joi.array(),
+        // queryFormatter sets these 3 to an empty list.
+        whereNulls: Joi.array().max(0),
+        whereNotNulls: Joi.array().max(0),
+        whereIns: Joi.array().max(0),
       }),
     );
     const { ...rest } = req.query;
@@ -58,7 +59,7 @@ router.get(
     const repo = new CaptureRepository(new Session());
     const exe = CaptureModel.getById(repo);
     const result = await exe(req.params.id);
-    res.send(result);
+    res.send(publicCapture(result));
     res.end();
   }),
 );
@@ -85,15 +86,15 @@ router.get(
         tree_id: Joi.string().uuid(),
         species_id: Joi.string().uuid(),
         tag_id: Joi.string().uuid(),
-        device_identifier: Joi.string(),
-        wallet: Joi.string(),
         tokenized: Joi.string(),
-        order_by: Joi.string(),
+        // A sort on a column that the answer does not carry is not public.
+        order_by: Joi.string().valid('captured_at', 'created_at', 'updated_at'),
         order: Joi.string(),
         token_id: Joi.string().uuid(),
-        whereNulls: Joi.array(),
-        whereNotNulls: Joi.array(),
-        whereIns: Joi.array(),
+        // queryFormatter sets these 3 to an empty list.
+        whereNulls: Joi.array().max(0),
+        whereNotNulls: Joi.array().max(0),
+        whereIns: Joi.array().max(0),
       }),
     );
     const {
@@ -110,7 +111,7 @@ router.get(
     const result = await exe({ ...rest, sort }, { limit, offset });
     const count = await CaptureModel.getCount(repo)({ ...rest });
     res.send({
-      captures: result,
+      captures: result.map(publicCapture),
       total: Number(count),
       offset,
       limit,

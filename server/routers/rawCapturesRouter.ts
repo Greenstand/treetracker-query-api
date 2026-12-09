@@ -3,6 +3,7 @@ import Joi from 'joi';
 import RawCaptureRepository from 'infra/database/RawCaptureRepository';
 import Session from 'infra/database/Session';
 import { handlerWrapper, queryFormatter } from './utils';
+import { publicRawCapture } from '../models/publicFields';
 import RawCaptureModel from '../models/RawCapture';
 
 const router = express.Router();
@@ -19,7 +20,6 @@ router.get(
         limit: Joi.number().integer().min(1).max(1000),
         offset: Joi.number().integer().min(0),
         status: Joi.string().allow('unprocessed', 'approved', 'rejected'),
-        bulk_pack_file_name: Joi.string(),
         grower_account_id: Joi.string().uuid(),
         grower_reference_id: Joi.number(),
         organization_id: Joi.array().items(Joi.string().uuid()),
@@ -31,14 +31,13 @@ router.get(
         tree_id: Joi.string().uuid(),
         species_id: Joi.string().uuid(),
         tag_id: Joi.string().uuid(),
-        device_identifier: Joi.string(),
-        wallet: Joi.string(),
         tokenized: Joi.string(),
         sort: Joi.object(),
         token_id: Joi.string().uuid(),
-        whereNulls: Joi.array(),
-        whereNotNulls: Joi.array(),
-        whereIns: Joi.array(),
+        // queryFormatter sets these 3 to an empty list.
+        whereNulls: Joi.array().max(0),
+        whereNotNulls: Joi.array().max(0),
+        whereIns: Joi.array().max(0),
       }),
     );
     const { ...rest } = query;
@@ -59,7 +58,7 @@ router.get(
     const repo = new RawCaptureRepository(new Session());
     const exe = RawCaptureModel.getById(repo);
     const result = await exe(req.params.id);
-    res.send(result);
+    res.send(publicRawCapture(result));
     res.end();
   }),
 );
@@ -76,7 +75,6 @@ router.get(
         limit: Joi.number().integer().min(1).max(1000),
         offset: Joi.number().integer().min(0),
         status: Joi.string().allow('unprocessed', 'approved', 'rejected'),
-        bulk_pack_file_name: Joi.string(),
         grower_account_id: Joi.string().uuid(),
         grower_reference_id: Joi.number(),
         organization_id: Joi.array().items(Joi.string().uuid()),
@@ -88,14 +86,13 @@ router.get(
         tree_id: Joi.string().uuid(),
         species_id: Joi.string().uuid(),
         tag_id: Joi.string().uuid(),
-        device_identifier: Joi.string(),
-        wallet: Joi.string(),
         tokenized: Joi.string(),
         sort: Joi.object(),
         token_id: Joi.string().uuid(),
-        whereNulls: Joi.array(),
-        whereNotNulls: Joi.array(),
-        whereIns: Joi.array(),
+        // queryFormatter sets these 3 to an empty list.
+        whereNulls: Joi.array().max(0),
+        whereNotNulls: Joi.array().max(0),
+        whereIns: Joi.array().max(0),
       }),
     );
     const {
@@ -112,7 +109,7 @@ router.get(
     const result = await exe({ ...rest, sort }, { limit, offset });
     const count = await RawCaptureModel.getCount(repo)({ ...rest });
     res.send({
-      raw_captures: result,
+      raw_captures: result.map(publicRawCapture),
       total: Number(count),
       offset,
       limit,

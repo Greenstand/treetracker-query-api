@@ -12,7 +12,7 @@ describe('StakeholderRepositoryV2', () => {
     tracker.install();
     tracker.on('query', (query) => {
       expect(query.sql).toBe(
-        'select * from "stakeholder"."stakeholder" where "id" = $1 limit $2',
+        'select "id", "type", "org_name", "website", "logo_url", "map", "active", "created_at" from "stakeholder"."stakeholder" where "id" = $1 limit $2',
       );
       query.response([{ id: 'mock-uuid' }]);
     });

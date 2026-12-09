@@ -2,6 +2,7 @@ import FilterOptions from 'interfaces/FilterOptions';
 import GrowerAccount from 'interfaces/GrowerAccount';
 import HttpError from 'utils/HttpError';
 import BaseRepository from './BaseRepository';
+import { columnsOf, GROWER_ACCOUNT_COLUMNS } from './publicColumns';
 import Session from './Session';
 import GrowerAccountFilter from '../../interfaces/GrowerAccountFilter';
 
@@ -58,47 +59,6 @@ export default class GrowerAccountRepository extends BaseRepository<GrowerAccoun
       delete filterObject.first_name;
     }
 
-    if (filterObject.last_name) {
-      result.where(
-        `${this.tableName}.last_name`,
-        'ilike',
-        `%${filterObject.last_name}%`,
-      );
-      delete filterObject.last_name;
-    }
-
-    if (filterObject.person_id) {
-      filterObject[`${this.tableName}.person_id`] = filterObject.person_id;
-      delete filterObject.person_id;
-    }
-
-    if (filterObject.email) {
-      result.where(
-        `${this.tableName}.email`,
-        'ilike',
-        `%${filterObject.email}%`,
-      );
-      delete filterObject.email;
-    }
-
-    if (filterObject.phone) {
-      result.where(
-        `${this.tableName}.phone`,
-        'ilike',
-        `%${filterObject.phone}%`,
-      );
-      delete filterObject.phone;
-    }
-
-    if (filterObject.device_identifier) {
-      result.where(
-        `field_data.device_configuration.device_identifier`,
-        'ilike',
-        `%${filterObject.device_identifier}%`,
-      );
-      delete filterObject.device_identifier;
-    }
-
     if (filterObject.organization_id) {
       result.whereIn(
         `${this.tableName}.organization_id`,
@@ -141,15 +101,6 @@ export default class GrowerAccountRepository extends BaseRepository<GrowerAccoun
       delete filterObject.captures_amount_max;
     }
 
-    if (filterObject.wallet) {
-      result.where(
-        `${this.tableName}.wallet`,
-        'ilike',
-        `%${filterObject.wallet}%`,
-      );
-      delete filterObject.wallet;
-    }
-
     result.where(filterObject);
   }
 
@@ -182,65 +133,38 @@ export default class GrowerAccountRepository extends BaseRepository<GrowerAccoun
     return result;
   }
 
+  // A count of the growers only: it reads no wallet handle.
+  async getWalletsCount(filter: GrowerAccountFilter) {
+    const knex = this.session.getDB();
+    const result = await knex
+      .select(
+        knex.raw(`
+        COUNT(${this.tableName}.id) AS count
+        FROM ${this.tableName}
+    `),
+      )
+      .where((builder) => this.filterWhereBuilder(filter, builder))
+      .first();
+
+    return result;
+  }
+
   async getById(id: string | number) {
     const object = await this.session
       .getDB()
       .select(
         this.session.getDB().raw(`
-        ${this.tableName}.*,
-        s.org_name as organization,
-        d.device_configurations as devices,
-        r.regions AS regions
+        ${columnsOf(this.tableName, GROWER_ACCOUNT_COLUMNS)},
+        s.org_name as organization
         FROM ${this.tableName}
         LEFT JOIN treetracker.capture AS tc
           ON ${this.tableName}.id = tc.grower_account_id
         LEFT JOIN field_data.device_configuration
           ON field_data.device_configuration.id = tc.device_configuration_id
-        LEFT JOIN (
-          SELECT tc.grower_account_id, ARRAY_AGG(DISTINCT(r.name)) AS regions
-          FROM treetracker.capture AS tc
-          JOIN regions.region AS r
-            ON ST_WITHIN(tc.estimated_geometric_location, r.shape)
-          GROUP BY tc.grower_account_id
-          ) r ON ${this.tableName}.id = tc.grower_account_id
         LEFT JOIN stakeholder.stakeholder AS s
           ON s.id = ${this.tableName}.organization_id
         LEFT JOIN messaging.author AS author
           ON author.handle = ${this.tableName}.wallet
-        LEFT JOIN (
-          SELECT tc.grower_account_id, ARRAY_AGG(row_to_json(dc.*)) AS device_configurations
-          FROM treetracker.capture AS tc
-          JOIN field_data.device_configuration AS dc
-            ON dc.id = tc.device_configuration_id
-          GROUP BY tc.grower_account_id
-        ) d ON ${this.tableName}.id = tc.grower_account_id
-      `),
-      )
-      .where(`${this.tableName}.id`, id)
-      .first();
-
-    if (!object) {
-      throw new HttpError(404, `Can not find ${this.tableName} by id:${id}`);
-    }
-    return object;
-  }
-
-  async getSelfiesById(id: string) {
-    const object = await this.session
-      .getDB()
-      .select(
-        this.session.getDB().raw(`
-        s.selfies AS selfies
-        FROM ${this.tableName}
-        LEFT JOIN stakeholder.stakeholder AS stakeholder
-          ON stakeholder.id = ${this.tableName}.organization_id
-        LEFT JOIN (
-          SELECT wr.grower_account_id, ARRAY_AGG(DISTINCT(check_in_photo_url)) AS selfies
-          FROM field_data.session AS s
-          JOIN field_data.wallet_registration AS wr
-            ON s.originating_wallet_registration_id = wr.id
-          GROUP BY wr.grower_account_id
-        ) s ON ${this.tableName}.id = s.grower_account_id
       `),
       )
       .where(`${this.tableName}.id`, id)
@@ -255,7 +179,7 @@ export default class GrowerAccountRepository extends BaseRepository<GrowerAccoun
   // is there any benefit to have this separate from getByFilter?
   async getByOrganization(organization_id: string, options: FilterOptions) {
     const sql = `
-        ${this.tableName}.*,
+        ${columnsOf(this.tableName, GROWER_ACCOUNT_COLUMNS)},
         stakeholder.org_name as organization
         FROM ${this.tableName}
         LEFT JOIN stakeholder.stakeholder AS stakeholder
@@ -282,23 +206,14 @@ export default class GrowerAccountRepository extends BaseRepository<GrowerAccoun
       .getDB()
       .select(
         this.session.getDB().raw(`
-        ${this.tableName}.*,
+        ${columnsOf(this.tableName, GROWER_ACCOUNT_COLUMNS)},
         s.org_name as organization,
-        d.device_configurations as devices,
-        r.regions AS regions,
         COALESCE(c.captures_count, 0) AS captures
         FROM ${this.tableName}
         LEFT JOIN treetracker.capture AS tc
           ON ${this.tableName}.id = tc.grower_account_id
         LEFT JOIN field_data.device_configuration
           ON field_data.device_configuration.id = tc.device_configuration_id
-        LEFT JOIN (
-          SELECT tc.grower_account_id, ARRAY_AGG(DISTINCT(r.name)) AS regions
-          FROM treetracker.capture AS tc
-          JOIN regions.region AS r
-            ON ST_WITHIN(tc.estimated_geometric_location, r.shape)
-          GROUP BY tc.grower_account_id
-          ) r ON ${this.tableName}.id = tc.grower_account_id
         LEFT JOIN stakeholder.stakeholder AS s
           ON s.id = ${this.tableName}.organization_id
         LEFT JOIN messaging.author AS author
@@ -308,13 +223,6 @@ export default class GrowerAccountRepository extends BaseRepository<GrowerAccoun
           FROM treetracker.capture
           GROUP BY grower_account_id
         ) c ON ${this.tableName}.id = c.grower_account_id
-        LEFT JOIN (
-          SELECT tc.grower_account_id, ARRAY_AGG(row_to_json(dc.*)) AS device_configurations
-          FROM treetracker.capture AS tc
-          JOIN field_data.device_configuration AS dc
-            ON dc.id = tc.device_configuration_id
-          GROUP BY tc.grower_account_id
-        ) d ON ${this.tableName}.id = tc.grower_account_id
     `),
       )
       .where((builder) => this.filterWhereBuilder(filter, builder))
@@ -336,9 +244,9 @@ export default class GrowerAccountRepository extends BaseRepository<GrowerAccoun
 
     const object = await this.session.getDB().raw(`
       SELECT
-        *
+        ${columnsOf(this.tableName, GROWER_ACCOUNT_COLUMNS)}
       FROM ${this.tableName}
-      WHERE first_name LIKE '${keyword}%' OR last_name LIKE '${keyword}%'
+      WHERE first_name LIKE '${keyword}%'
       ORDER BY first_name, last_name
       LIMIT ${limit}
       OFFSET ${offset}
@@ -352,54 +260,12 @@ export default class GrowerAccountRepository extends BaseRepository<GrowerAccoun
 
     const object = await this.session.getDB().raw(`
       SELECT
-      *
+      ${columnsOf(this.tableName, GROWER_ACCOUNT_COLUMNS)}
       FROM ${this.tableName}
       ORDER BY id DESC
       LIMIT ${limit}
     `);
 
     return object.rows;
-  }
-
-  async getWalletsCount(filter: GrowerAccountFilter) {
-    const knex = this.session.getDB();
-    const result = await knex
-      .select(
-        knex.raw(`
-        COUNT(${this.tableName}.id) AS count
-        FROM ${this.tableName}
-    `),
-      )
-      .where((builder) => this.filterWhereBuilder(filter, builder))
-      .first();
-
-    return result;
-  }
-
-  async getWalletsByFilter(
-    filter: GrowerAccountFilter,
-    options: FilterOptions,
-  ) {
-    let promise = this.session
-      .getDB()
-      .select(
-        this.session.getDB().raw(`
-        ${this.tableName}.wallet
-        FROM ${this.tableName}
-    `),
-      )
-      .where((builder) => this.filterWhereBuilder(filter, builder))
-      .orderBy(`${this.tableName}.wallet`);
-
-    const { limit, offset } = options;
-    if (limit) {
-      promise = promise.limit(limit);
-    }
-    if (offset) {
-      promise = promise.offset(offset);
-    }
-
-    const wallets = await promise;
-    return wallets;
   }
 }
