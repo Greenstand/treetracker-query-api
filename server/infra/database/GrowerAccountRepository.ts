@@ -241,13 +241,16 @@ export default class GrowerAccountRepository extends BaseRepository<GrowerAccoun
 
   async getByName(keyword: string, options: FilterOptions) {
     const { limit, offset } = options;
+    const table = this.tableName;
 
+    // The order names the table columns: a bare `last_name` is the 1-letter
+    // output column, and many rows would tie.
     const object = await this.session.getDB().raw(`
       SELECT
-        ${columnsOf(this.tableName, GROWER_ACCOUNT_COLUMNS)}
-      FROM ${this.tableName}
+        ${columnsOf(table, GROWER_ACCOUNT_COLUMNS)}
+      FROM ${table}
       WHERE first_name LIKE '${keyword}%'
-      ORDER BY first_name, last_name
+      ORDER BY ${table}.first_name, LEFT(${table}.last_name, 1), ${table}.id
       LIMIT ${limit}
       OFFSET ${offset}
     `);

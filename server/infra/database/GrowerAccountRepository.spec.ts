@@ -37,5 +37,16 @@ describe('GrowerAccountRepository', () => {
       expect(sqls[0]).toMatch(/WHERE first_name LIKE 'Ad%'\s/);
       expect(sqls[0]).not.toMatch(/last_name LIKE/i);
     });
+
+    it('sorts by the first name, the first letter of the family name and the id, so each page is stable', async () => {
+      const sqls = answerNoRows();
+
+      await repo.getByName('Ad', { limit: 20, offset: 0 });
+
+      // A bare `last_name` would sort by the 1-letter output column only.
+      expect(sqls[0]).toMatch(
+        /ORDER BY treetracker\.grower_account\.first_name, LEFT\(treetracker\.grower_account\.last_name, 1\), treetracker\.grower_account\.id\s/,
+      );
+    });
   });
 });
