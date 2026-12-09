@@ -2,7 +2,11 @@ openapi: 3.0.0
 info:
   title: web map api
   version: '1.0'
-  description: 'The information API of Greenstand for web map client, wallet app or others'
+  description: |-
+    The information API of Greenstand for web map client, wallet app or others.
+
+    Each answer carries only the fields in the schema of its object. A family name
+    (`last_name`, `planter_last_name`) has only its first letter.
   contact:
     name: Greenstand Web Map API
     url: 'http://env.treetracker.org/web-map-api'
@@ -93,8 +97,13 @@ paths:
           description: Filter by tag names
         - schema:
             type: string
+            enum:
+              - id
+              - time_created
+              - time_updated
           in: query
           name: order_by
+          description: Sort by a public field of the tree. Another value gets 422.
         - schema:
             type: string
           in: query
@@ -268,6 +277,73 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/grower_account'
+  /v2/growers/wallets:
+    get:
+      summary: get the count of the grower accounts
+      operationId: grower-accounts-wallets
+      security: []
+      description: 'The wallet handles of the growers are not public, so `wallets` is always an empty list.'
+      parameters:
+        - schema:
+            type: integer
+            minimum: 1
+            maximum: 1000
+          in: query
+          name: limit
+        - schema:
+            type: integer
+            minimum: 0
+          in: query
+          name: offset
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  total:
+                    type: integer
+                  offset:
+                    type: integer
+                  limit:
+                    type: integer
+                  wallets:
+                    type: array
+                    maxItems: 0
+                    items:
+                      type: string
+        '422':
+          description: A query parameter is not in the list above, or its value is not valid.
+  /v2/growers/{grower_account_id}/selfies:
+    parameters:
+      - schema:
+          type: string
+          format: uuid
+        name: grower_account_id
+        in: path
+        required: true
+    get:
+      summary: get the public photo of a grower account
+      operationId: grower-accounts-id-selfies
+      security: []
+      description: 'The list has the profile photo (`image_url`) of the grower account only, or is empty.'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  selfies:
+                    type: array
+                    maxItems: 1
+                    items:
+                      type: string
+        '404':
+          description: No grower account has this id.
   /v2/trees/{tree_id}:
     parameters:
       - schema:
@@ -661,7 +737,7 @@ paths:
             type: string
           in: query
           name: keyword
-          description: Filter by keyword
+          description: Filter by the start of the first name
   '/organizations/{orgId}':
     parameters:
       - schema:
@@ -1418,6 +1494,7 @@ components:
           type: string
         last_name:
           type: string
+          description: Only the first letter of the family name.
         about:
           type: string
           description: 'Seba says he might be able to populate this field, may be manually in the early stage'
@@ -1568,6 +1645,7 @@ components:
           type: string
         planter_last_name:
           type: string
+          description: Only the first letter of the family name.
         planter_photo_url:
           type: string
         created_at:
@@ -1599,14 +1677,6 @@ components:
           type: string
         org_name:
           type: string
-        first_name:
-          type: string
-        last_name:
-          type: string
-        email:
-          type: string
-        phone:
-          type: string
         website:
           type: string
         logo_url:
@@ -1615,12 +1685,8 @@ components:
           type: string
         created_at:
           type: string
-        updated_at:
-          type: string
         active:
           type: boolean
-        entity_id:
-          type: number
     capture:
       description: A tree photo capture and its associated data package, representing a tree at a given moment in time
       type: object
@@ -1654,67 +1720,23 @@ components:
         id:
           type: number
           format: uuid
-        wallet:
-          type: string
-        person_id:
-          type: number
-          format: uuid
-          nullable: true
         organization_id:
           type: number
           format: uuid
           nullable: true
         first_name:
           type: string
-        email:
-          type: string
-          format: email
-          nullable: true
-        phone:
-          type: string
-          nullable: true
         image_url:
           type: string
         image_rotation:
           type: number
-        status:
-          type: string
-        first_registration_at:
-          type: string
-          format: date-time
         created_at:
-          type: string
-          format: date-time
-        updated_at:
           type: string
           format: date-time
         last_name:
           type: string
           nullable: true
-        location:
-          type: string
-          description: 'The spatial location represented as geometry(Point,4326).'
-          nullable: true
-        lon:
-          type: number
-          nullable: true
-        lat:
-          type: number
-          nullable: true
-        bulk_pack_file_name:
-          type: string
-          nullable: true
-        gender:
-          type: string
-          nullable: true
-        about:
-          type: string
-          nullable: true
-        reference_id:
-          type: number
-          nullable: true
-        show_in_map:
-          type: boolean
+          description: Only the first letter of the family name.
         links:
           type: object
           properties:
@@ -1729,10 +1751,6 @@ components:
       type: object
       properties:
         id:
-          type: number
-        lat:
-          type: number
-        lon:
           type: number
         created_at:
           type: string
