@@ -1,3 +1,10 @@
+## [1.75.16](https://github.com/Greenstand/treetracker-query-api/compare/v1.75.15...v1.75.16) (2026-12-09)
+
+### Bug Fixes
+
+- **routes:** answer with a fixed set of fields for each object ([deefc8c](https://github.com/Greenstand/treetracker-query-api/commit/deefc8cbac9232ccd89f81cc84fb8fbccbee3e27)), closes [#407](https://github.com/Greenstand/treetracker-query-api/issues/407)
+- **routes:** keep a stable order in the planter and grower lists ([71ee9d3](https://github.com/Greenstand/treetracker-query-api/commit/71ee9d368b315332300bbb86d82a5b2b187003f1))
+
 ## [1.75.15](https://github.com/Greenstand/treetracker-query-api/compare/v1.75.14...v1.75.15) (2026-12-06)
 
 ### Performance Improvements
