@@ -1,6 +1,6 @@
 import express from 'express';
 import Joi from 'joi';
-import { handlerWrapper, queryFormatter } from './utils';
+import { checked, handlerWrapper, queryFormatter } from './utils';
 import GrowerAccountRepository from '../infra/database/GrowerAccountRepository';
 import Session from '../infra/database/Session';
 import GrowerAccountFilter from '../interfaces/GrowerAccountFilter';
@@ -12,11 +12,9 @@ const router = express.Router();
 router.get(
   '/count',
   handlerWrapper(async (req, res) => {
-    const query = queryFormatter(req);
-
     // verify filter values
-    Joi.assert(
-      query,
+    const query = checked(
+      queryFormatter(req),
       Joi.object().keys({
         limit: Joi.number().integer().min(1).max(1000),
         offset: Joi.number().integer().min(0),
@@ -69,11 +67,9 @@ router.get(
 router.get(
   '/wallets',
   handlerWrapper(async (req, res) => {
-    const query = queryFormatter(req);
-
     // verify filter values
-    Joi.assert(
-      query,
+    const query = checked(
+      queryFormatter(req),
       Joi.object().keys({
         limit: Joi.number().integer().min(1).max(1000),
         offset: Joi.number().integer().min(0),
@@ -103,11 +99,9 @@ router.get(
 router.get(
   '/:id/selfies',
   handlerWrapper(async (req, res) => {
-    Joi.assert(req.params.id, Joi.string().uuid().required());
+    const id = checked(req.params.id, Joi.string().uuid().required());
     const repo = new GrowerAccountRepository(new Session());
-    const selfies = await GrowerAccountModel.getSelfiesById(repo)(
-      req.params.id,
-    );
+    const selfies = await GrowerAccountModel.getSelfiesById(repo)(id);
     res.send({ selfies });
     res.end();
   }),
@@ -116,10 +110,10 @@ router.get(
 router.get(
   '/:id',
   handlerWrapper(async (req, res) => {
-    Joi.assert(req.params.id, Joi.string().uuid().required());
+    const id = checked(req.params.id, Joi.string().uuid().required());
     const repo = new GrowerAccountRepository(new Session());
     const exe = GrowerAccountModel.getById(repo);
-    const result = await exe(req.params.id);
+    const result = await exe(id);
     res.send(
       publicGrowerAccount({
         ...result,
@@ -133,11 +127,9 @@ router.get(
 router.get(
   '/',
   handlerWrapper(async (req, res) => {
-    const query = queryFormatter(req);
-
     // verify filter values
-    Joi.assert(
-      query,
+    const query = checked(
+      queryFormatter(req),
       Joi.object().keys({
         limit: Joi.number().integer().min(1).max(1000),
         offset: Joi.number().integer().min(0),

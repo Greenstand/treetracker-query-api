@@ -1,5 +1,4 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-/* eslint-disable no-restricted-syntax */
 import { Knex } from 'knex';
 import HttpError from 'utils/HttpError';
 import Session from './Session';
@@ -50,6 +49,7 @@ export default class BaseRepository<T> {
     const whereBuilder = function (object: any, builder: Knex.QueryBuilder) {
       let result = builder;
       if (object.and) {
+        // eslint-disable-next-line no-restricted-syntax -- a for...of of airbnb-base, not SQL text
         for (const one of object.and) {
           if (one.or) {
             result = result.andWhere((subBuilder) =>
@@ -63,6 +63,7 @@ export default class BaseRepository<T> {
           }
         }
       } else if (object.or) {
+        // eslint-disable-next-line no-restricted-syntax -- a for...of of airbnb-base, not SQL text
         for (const one of object.or) {
           if (one.and) {
             result = result.orWhere((subBuilder) =>

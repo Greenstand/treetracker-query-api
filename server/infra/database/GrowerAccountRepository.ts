@@ -2,6 +2,7 @@ import FilterOptions from 'interfaces/FilterOptions';
 import GrowerAccount from 'interfaces/GrowerAccount';
 import HttpError from 'utils/HttpError';
 import BaseRepository from './BaseRepository';
+import escapeLike from './likePattern';
 import { columnsOf, GROWER_ACCOUNT_COLUMNS } from './publicColumns';
 import Session from './Session';
 import GrowerAccountFilter from '../../interfaces/GrowerAccountFilter';
@@ -240,34 +241,43 @@ export default class GrowerAccountRepository extends BaseRepository<GrowerAccoun
   }
 
   async getByName(keyword: string, options: FilterOptions) {
-    const { limit, offset } = options;
-    const table = this.tableName;
+    // the defaults of the routers
+    const { limit = 20, offset = 0 } = options;
 
     // The order names the table columns: a bare `last_name` is the 1-letter
     // output column, and many rows would tie.
-    const object = await this.session.getDB().raw(`
+    const object = await this.session.getDB().raw(
+      `
       SELECT
-        ${columnsOf(table, GROWER_ACCOUNT_COLUMNS)}
-      FROM ${table}
-      WHERE first_name LIKE '${keyword}%'
-      ORDER BY ${table}.first_name, LEFT(${table}.last_name, 1), ${table}.id
-      LIMIT ${limit}
-      OFFSET ${offset}
-    `);
+        ${columnsOf(this.tableName, GROWER_ACCOUNT_COLUMNS)}
+      FROM ${this.tableName}
+      WHERE first_name LIKE :keyword_pattern
+      ORDER BY ${this.tableName}.first_name, LEFT(${
+        this.tableName
+      }.last_name, 1), ${this.tableName}.id
+      LIMIT :limit
+      OFFSET :offset
+    `,
+      { keyword_pattern: `${escapeLike(keyword)}%`, limit, offset },
+    );
 
     return object.rows;
   }
 
   async getFeaturedGrowerAccounts(options: FilterOptions) {
-    const { limit } = options;
+    // the default of the router
+    const { limit = 20 } = options;
 
-    const object = await this.session.getDB().raw(`
+    const object = await this.session.getDB().raw(
+      `
       SELECT
       ${columnsOf(this.tableName, GROWER_ACCOUNT_COLUMNS)}
       FROM ${this.tableName}
       ORDER BY id DESC
-      LIMIT ${limit}
-    `);
+      LIMIT ?
+    `,
+      [limit],
+    );
 
     return object.rows;
   }

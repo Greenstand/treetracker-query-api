@@ -46,11 +46,13 @@ export default class CountryRepository extends BaseRepository<Country> {
           FROM
             region
           WHERE 
-            ST_Contains(geom, ST_GeomFromText('POINT(${lon} ${lat})', 4326)) = true
-            AND 
+            ST_Contains(geom, ST_SetSRID(ST_MakePoint(?, ?), 4326)) = true
+            AND
             type_id in (select id from country_id);
     `;
-    const object = await this.session.getDB().raw(sql);
+    const object = await this.session
+      .getDB()
+      .raw(sql, [Number(lon), Number(lat)]);
     if (!object || object.rows.length <= 0) {
       throw new HttpError(
         404,

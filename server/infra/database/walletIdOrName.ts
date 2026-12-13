@@ -20,8 +20,11 @@ export default function walletIdOrNameCondition(
   table: string,
   walletIdOrName: string,
 ): string {
+  // The table is a name of the code, not a value of a request; the value is a binding.
   if (UUID_TEXT.test(walletIdOrName)) {
+    // eslint-disable-next-line no-restricted-syntax -- the table is a name of the code
     return `(${table}.id = CAST(:wallet_id_or_name AS uuid) OR ${table}.name = :wallet_id_or_name)`;
   }
+  // eslint-disable-next-line no-restricted-syntax -- the table is a name of the code
   return `${table}.name = :wallet_id_or_name`;
 }

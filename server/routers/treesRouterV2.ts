@@ -2,7 +2,7 @@ import express from 'express';
 import Joi from 'joi';
 import FilterOptions from 'interfaces/FilterOptions';
 import Tree from 'interfaces/Tree';
-import { handlerWrapper } from './utils';
+import { checked, handlerWrapper, intId, uuidText } from './utils';
 import Session from '../infra/database/Session';
 import TreeRepositoryV2 from '../infra/database/TreeRepositoryV2';
 import { publicTree } from '../models/publicFields';
@@ -33,10 +33,10 @@ router.get(
 router.get(
   '/:id',
   handlerWrapper(async (req, res) => {
-    Joi.assert(req.params.id, Joi.string().required());
+    const id = checked(req.params.id, Joi.string().required());
     const repo = new TreeRepositoryV2(new Session());
     const exe = TreeModel.getById(repo);
-    const result = await exe(req.params.id);
+    const result = await exe(id);
     res.send(publicTree(result));
     res.end();
   }),
@@ -45,12 +45,12 @@ router.get(
 router.get(
   '/',
   handlerWrapper(async (req, res) => {
-    Joi.assert(
+    const query = checked(
       req.query,
       Joi.object().keys({
-        planter_id: Joi.string().uuid(),
-        organization_id: Joi.number().integer().min(0),
-        wallet_id: Joi.string().uuid(),
+        planter_id: uuidText(),
+        organization_id: intId(),
+        wallet_id: uuidText(),
         tag: Joi.string(),
         limit: Joi.number().integer().min(1).max(1000),
         // A sort on a column that the answer does not carry is not public.
@@ -71,7 +71,7 @@ router.get(
       endDate,
       tag,
       wallet_id,
-    } = req.query;
+    } = query;
 
     const repo = new TreeRepositoryV2(new Session());
     const filter: Filter = {};

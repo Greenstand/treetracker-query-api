@@ -295,7 +295,10 @@ function answerEachQuery(tracker, rows: unknown[], extra: unknown[] = []) {
       result = [{ count: '1' }];
     } else if (/getEntityRelationshipChildren/.test(query.sql)) {
       result = [{ entity_id: 1 }];
-    } else if (/from webmap\.config where name = 'extra-/.test(query.sql)) {
+    } else if (
+      /from webmap\.config where name = /.test(query.sql) &&
+      /^extra-/.test(String((query.bindings || [])[0]))
+    ) {
       result = extra;
     }
     query.response(Object.assign([...result], { rows: result }));

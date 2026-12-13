@@ -2,7 +2,7 @@ import express from 'express';
 import Joi from 'joi';
 import { publicToken } from 'models/publicFields';
 import TokensModel from 'models/Tokens';
-import { handlerWrapper } from './utils';
+import { checked, handlerWrapper, uuidText } from './utils';
 import Session from '../infra/database/Session';
 import TokensRepository from '../infra/database/TokensRepository';
 
@@ -17,10 +17,10 @@ type filter = {
 router.get(
   '/:tokenId',
   handlerWrapper(async (req, res) => {
-    Joi.assert(req.params.tokenId, Joi.string().required());
+    const tokenId = checked(req.params.tokenId, uuidText().required());
     const repo = new TokensRepository(new Session());
     const exe = TokensModel.getById(repo);
-    const result = await exe(req.params.tokenId);
+    const result = await exe(tokenId);
     res.send(publicToken(result));
     res.end();
   }),
@@ -29,7 +29,7 @@ router.get(
 router.get(
   '/',
   handlerWrapper(async (req, res) => {
-    Joi.assert(
+    const query = checked(
       req.query,
       Joi.object().keys({
         limit: Joi.number().integer().min(1).max(1000),
@@ -40,13 +40,7 @@ router.get(
       }),
     );
 
-    const {
-      limit = 20,
-      offset = 0,
-      withCapture,
-      withPlanter,
-      wallet,
-    } = req.query;
+    const { limit = 20, offset = 0, withCapture, withPlanter, wallet } = query;
 
     const filter: filter = { wallet };
     if (withCapture) filter.withCapture = withCapture === 'true';

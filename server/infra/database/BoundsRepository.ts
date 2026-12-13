@@ -15,10 +15,11 @@ export default class BoundsRepository {
 				ST_EXTENT(ST_GeomFromText('POINT(' || t.lon || ' ' || t.lat || ')', 4326)) as bounds 
 				from public.planter p
 					left join public.trees t  on t.planter_id = p.id 
-				where p.id = ${planterId};
+				where p.id = ?;
 			`;
-    const { bounds } = (await this.session.getDB().raw(planterBoundsSql))
-      .rows[0];
+    const { bounds } = (
+      await this.session.getDB().raw(planterBoundsSql, [planterId])
+    ).rows[0];
     if (!bounds) {
       throw new HttpError(
         404,
@@ -34,10 +35,11 @@ export default class BoundsRepository {
 				ST_EXTENT(ST_GeomFromText('POINT(' || t.lon || ' ' || t.lat || ')', 4326)) as bounds
 				from public.trees t
 					inner join wallet.token tk  on tk.capture_id::text = t.uuid 
-				where tk.wallet_id = ${walletId} 
+				where tk.wallet_id = ?
 			`;
-    const { bounds } = (await this.session.getDB().raw(walletBoundsSql))
-      .rows[0];
+    const { bounds } = (
+      await this.session.getDB().raw(walletBoundsSql, [walletId])
+    ).rows[0];
     if (!bounds) {
       throw new HttpError(
         404,
@@ -56,10 +58,11 @@ export default class BoundsRepository {
 				from public.entity e 
 					inner join public.planter p  on e.id = p.organization_id 
 					inner join public.trees t  on t.planter_id = p.id 
-				where e.id = ${organisationId};
+				where e.id = ?;
 			`;
-    const { bounds } = (await this.session.getDB().raw(organisationBoundsSql))
-      .rows[0];
+    const { bounds } = (
+      await this.session.getDB().raw(organisationBoundsSql, [organisationId])
+    ).rows[0];
     if (!bounds) {
       throw new HttpError(
         404,

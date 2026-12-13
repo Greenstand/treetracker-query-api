@@ -1,7 +1,7 @@
 import express from 'express';
 import Joi from 'joi';
 import log from 'loglevel';
-import { handlerWrapper } from './utils';
+import { checked, handlerWrapper } from './utils';
 import Session from '../infra/database/Session';
 import SpeciesRepositoryV2 from '../infra/database/SpeciesRepositoryV2';
 import SpeciesModel from '../models/SpeciesV2';
@@ -17,10 +17,10 @@ type Filter = Partial<{
 router.get(
   '/:id',
   handlerWrapper(async (req, res) => {
-    Joi.assert(req.params.id, Joi.string().uuid().required());
+    const id = checked(req.params.id, Joi.string().uuid().required());
     const repo = new SpeciesRepositoryV2(new Session());
     const exe = SpeciesModel.getById(repo);
-    const result = await exe(req.params.id);
+    const result = await exe(id);
     res.send(result);
     res.end();
   }),
@@ -29,7 +29,7 @@ router.get(
 router.get(
   '/',
   handlerWrapper(async (req, res) => {
-    Joi.assert(
+    const query = checked(
       req.query,
       Joi.object().keys({
         limit: Joi.number().integer().min(1).max(1000),
@@ -51,7 +51,7 @@ router.get(
       organization_id,
       wallet_id,
       grower_id,
-    } = req.query;
+    } = query;
     const repo = new SpeciesRepositoryV2(new Session());
     const filter: Filter = {};
     if (organization_id) {

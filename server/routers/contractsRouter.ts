@@ -2,7 +2,7 @@ import express from 'express';
 import Joi from 'joi';
 import ContractRepository from 'infra/database/ContractRepository';
 import Session from 'infra/database/Session';
-import { handlerWrapper, queryFormatter } from './utils';
+import { checked, handlerWrapper, queryFormatter } from './utils';
 import ContractModel from '../models/Contract';
 import { publicContract } from '../models/publicFields';
 
@@ -47,10 +47,10 @@ router.get(
 router.get(
   '/:id',
   handlerWrapper(async (req, res) => {
-    Joi.assert(req.params.id, Joi.string().required());
+    const id = checked(req.params.id, Joi.string().required());
     const repo = new ContractRepository(new Session());
     const exe = ContractModel.getById(repo);
-    const result = await exe(req.params.id);
+    const result = await exe(id);
     res.send(publicContract(result));
     res.end();
   }),
@@ -59,10 +59,8 @@ router.get(
 router.get(
   '/',
   handlerWrapper(async (req, res) => {
-    const query = queryFormatter(req);
-
-    Joi.assert(
-      query,
+    const query = checked(
+      queryFormatter(req),
       Joi.object().keys({
         // contract table filters
         id: Joi.string().uuid(),

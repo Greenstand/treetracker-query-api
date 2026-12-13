@@ -19,7 +19,8 @@ export default class OrganizationRepositoryV2 extends BaseRepository<Organizatio
   }
 
   async getByPlanter(planter_id: number, options: FilterOptions) {
-    const { limit, offset } = options;
+    // the defaults of the routers
+    const { limit = 20, offset = 0 } = options;
     const sql = `
       SELECT
       ${entityColumns},
@@ -27,11 +28,13 @@ export default class OrganizationRepositoryV2 extends BaseRepository<Organizatio
       FROM entity
       LEFT JOIN webmap.organization_location l ON l.id = entity.id
       LEFT JOIN planter ON planter.organization_id = entity.id
-      WHERE planter.id = ${planter_id}
-      LIMIT ${limit}
-      OFFSET ${offset}
+      WHERE planter.id = :planter_id
+      LIMIT :limit
+      OFFSET :offset
     `;
-    const object = await this.session.getDB().raw(sql);
+    const object = await this.session
+      .getDB()
+      .raw(sql, { planter_id, limit, offset });
     const objectPatched = await patch(
       object.rows,
       PATCH_TYPE.EXTRA_ORG,
@@ -41,7 +44,8 @@ export default class OrganizationRepositoryV2 extends BaseRepository<Organizatio
   }
 
   async getByGrower(grower_id: string, options: FilterOptions) {
-    const { limit, offset } = options;
+    // the defaults of the routers
+    const { limit = 20, offset = 0 } = options;
     const sql = `
       SELECT
       ${entityColumns},
@@ -49,11 +53,13 @@ export default class OrganizationRepositoryV2 extends BaseRepository<Organizatio
       FROM entity
       LEFT JOIN webmap.organization_location l ON l.id = entity.id
       LEFT JOIN planter ON planter.organization_id = entity.id
-      WHERE planter.grower_account_uuid = '${grower_id}'
-      LIMIT ${limit}
-      OFFSET ${offset}
+      WHERE planter.grower_account_uuid = :grower_id
+      LIMIT :limit
+      OFFSET :offset
     `;
-    const object = await this.session.getDB().raw(sql);
+    const object = await this.session
+      .getDB()
+      .raw(sql, { grower_id, limit, offset });
     const objectPatched = await patch(
       object.rows,
       PATCH_TYPE.EXTRA_ORG,

@@ -77,14 +77,18 @@ paths:
           description: 'The limit length of the return list, if missing, default is 20'
         - schema:
             type: integer
+            minimum: 0
+            maximum: 2147483647
           in: query
           name: planter_id
-          description: Filter by planter id
+          description: Filter by planter id. A larger id gets 422.
         - schema:
             type: integer
+            minimum: 0
+            maximum: 2147483647
           in: query
           name: organization_id
-          description: Filter by org id. The trees of the organization and of its child organizations, in the order of the tree id.
+          description: Filter by org id. The trees of the organization and of its child organizations, in the order of the tree id. A larger id gets 422.
         - schema:
             type: string
           in: query
@@ -107,8 +111,8 @@ paths:
         - schema:
             type: string
           in: query
-          name: area
-          description: Filter by geojson area
+          name: geoJsonStr
+          description: 'Filter by an area: a JSON list of points, each `{"geometry": {"coordinates": [lon, lat]}}`. The answer has the trees in the convex hull of the points (500 at most). A value of another form gets 422.'
   /trees/featured:
     get:
       summary: get featured tree list
@@ -730,14 +734,16 @@ paths:
           description: 'The limit length of the return list, if missing, default is 20'
         - schema:
             type: integer
+            minimum: 0
+            maximum: 2147483647
           in: query
           name: organization_id
-          description: Filter by org id
+          description: Filter by org id. A larger id gets 422.
         - schema:
             type: string
           in: query
           name: keyword
-          description: Filter by the start of the first name
+          description: 'Filter by the start of the first name. The text matches as written: `%` and `_` are not wildcards.'
   '/organizations/{orgId}':
     parameters:
       - schema:
@@ -789,10 +795,12 @@ paths:
           name: grower_account_id
           description: Filter by grower_account_id
         - schema:
-            type: string
+            type: integer
+            minimum: 0
+            maximum: 2147483647
           in: query
           name: planter_id
-          description: Filter by planter id
+          description: Filter by planter id. A larger id gets 422.
 
       responses:
         '200':
@@ -849,14 +857,22 @@ paths:
           description: 'The limit length of the return list, if missing, default is 20'
         - schema:
             type: integer
+            minimum: 0
+            maximum: 2147483647
           in: query
           name: organization_id
-          description: Filter by org id
+          description: Filter by org id. A larger id gets 422.
         - schema:
             type: string
           in: query
           name: grower_account_id
           description: Filter by planter id
+        - schema:
+            type: string
+            format: uuid
+          in: query
+          name: wallet_id
+          description: Filter by wallet id (a uuid in the form 8-4-4-4-12). Another value gets 422.
       description: "mainly if we can provide this endpoint, then we can display a species list on org or planter page, but I don't know if it is too resource consumming to query DB"
   /transactions:
     get:
@@ -896,21 +912,25 @@ paths:
           description: 'The limit length of the return list, if missing, default is 20'
         - schema:
             type: string
+            format: uuid
           in: query
           name: token_id
-          description: Filter by token id
+          description: Filter by token id (a uuid in the form 8-4-4-4-12). Another value gets 422.
         - schema:
             type: string
+            format: uuid
           in: query
           name: wallet_id
-          description: Filter by wallet id
+          description: Filter by wallet id (a uuid in the form 8-4-4-4-12). Another value gets 422.
   '/tokens/{tokenId}':
     parameters:
       - schema:
           type: string
+          format: uuid
         name: tokenId
         in: path
         required: true
+        description: The id of the token (a uuid in the form 8-4-4-4-12). Another value gets 422.
     get:
       summary: get token by id
       operationId: get-tokens-tokenId

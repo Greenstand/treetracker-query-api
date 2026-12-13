@@ -13,7 +13,8 @@ export default class TransactionRepository extends BaseRepository<Transaction> {
     options: FilterOptions,
   ) {
     const { token_id, wallet_id } = filter;
-    const { limit, offset } = options;
+    // the defaults of the router
+    const { limit = 20, offset = 0 } = options;
     let sql = `
         SELECT
             t.id,
@@ -32,21 +33,27 @@ export default class TransactionRepository extends BaseRepository<Transaction> {
     if (token_id) {
       sql += `
                 WHERE
-                    t.token_id = '${token_id}'
+                    t.token_id = :token_id
             `;
     } else if (wallet_id) {
       sql += `
                 WHERE
-                    t.source_wallet_id = '${wallet_id}'
-                    OR t.destination_wallet_id = '${wallet_id}'
+                    t.source_wallet_id = :wallet_id
+                    OR t.destination_wallet_id = :wallet_id
             `;
     }
 
     sql += `
-            LIMIT ${limit}
-            OFFSET ${offset};
+            LIMIT :limit
+            OFFSET :offset;
         `;
-    const object = await this.session.getDB().raw(sql);
+    const object = await this.session.getDB().raw(sql, {
+      // a binding that the text does not name is not sent
+      token_id: token_id ?? null,
+      wallet_id: wallet_id ?? null,
+      limit,
+      offset,
+    });
     return object.rows;
   }
 }

@@ -15,7 +15,8 @@ export default class OrganizationRepository extends BaseRepository<Organization>
   }
 
   async getByPlanter(planter_id: number, options: FilterOptions) {
-    const { limit, offset } = options;
+    // the defaults of the routers
+    const { limit = 20, offset = 0 } = options;
     const sql = `
       SELECT
       ${entityColumns},
@@ -23,11 +24,13 @@ export default class OrganizationRepository extends BaseRepository<Organization>
       FROM entity
       LEFT JOIN webmap.organization_location l ON l.id = entity.id
       LEFT JOIN planter ON planter.organization_id = entity.id
-      WHERE planter.id = ${planter_id}
-      LIMIT ${limit}
-      OFFSET ${offset}
+      WHERE planter.id = :planter_id
+      LIMIT :limit
+      OFFSET :offset
     `;
-    const object = await this.session.getDB().raw(sql);
+    const object = await this.session
+      .getDB()
+      .raw(sql, { planter_id, limit, offset });
     const objectPatched = await patch(
       object.rows,
       PATCH_TYPE.EXTRA_ORG,
@@ -113,16 +116,17 @@ export default class OrganizationRepository extends BaseRepository<Organization>
   }
 
   async getByIds(ids: Array<number>, options: FilterOptions) {
-    const { limit, offset } = options;
+    // the defaults of the routers
+    const { limit = 20, offset = 0 } = options;
     const sql = `
       SELECT
         ${entityColumns}
       FROM entity
-      WHERE id IN (${ids})
-      LIMIT ${limit}
-      OFFSET ${offset}
+      WHERE id = ANY(CAST(:ids AS bigint[]))
+      LIMIT :limit
+      OFFSET :offset
     `;
-    const object = await this.session.getDB().raw(sql);
+    const object = await this.session.getDB().raw(sql, { ids, limit, offset });
     return object.rows;
   }
 }

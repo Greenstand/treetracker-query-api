@@ -70,15 +70,19 @@ export const AGREEMENT_COLUMNS: readonly string[] = [
 // The SQL value of a column. LEFT counts characters, not bytes.
 function valueOf(table: string, column: string): string {
   return column === 'last_name'
-    ? `LEFT(${table}.last_name, 1)`
+    ? // eslint-disable-next-line no-restricted-syntax -- the table is a name of the code, not a value of a request
+      `LEFT(${table}.last_name, 1)`
     : `${table}.${column}`;
 }
 
 // The select list of `columns` of `table`, for raw SQL.
 export function columnsOf(table: string, columns: readonly string[]): string {
-  return columns
-    .map((column) => `${valueOf(table, column)} AS ${column}`)
-    .join(', ');
+  return (
+    columns
+      // eslint-disable-next-line no-restricted-syntax -- the table and the columns are names of the code, not values of a request
+      .map((column) => `${valueOf(table, column)} AS ${column}`)
+      .join(', ')
+  );
 }
 
 // One JSON object with `columns` of `table`, for raw SQL. A row that a left
@@ -88,8 +92,10 @@ export function jsonObjectOf(
   columns: readonly string[],
 ): string {
   const pairs = columns.map(
+    // eslint-disable-next-line no-restricted-syntax -- the table and the columns are names of the code, not values of a request
     (column) => `'${column}', ${valueOf(table, column)}`,
   );
+  // eslint-disable-next-line no-restricted-syntax -- the table and the columns are names of the code, not values of a request
   return `CASE WHEN ${table}.id IS NULL THEN NULL ELSE json_build_object(${pairs.join(
     ', ',
   )}) END`;
