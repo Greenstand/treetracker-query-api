@@ -1,7 +1,7 @@
 import express from 'express';
 import Joi from 'joi';
 import FilterOptions from 'interfaces/FilterOptions';
-import { handlerWrapper } from './utils';
+import { checked, handlerWrapper } from './utils';
 import Session from '../infra/database/Session';
 import WalletsRepository from '../infra/database/WalletsRepository';
 import WalletModel from '../models/Wallets';
@@ -25,10 +25,13 @@ router.get(
 router.get(
   '/:walletIdOrName/token-region-count',
   handlerWrapper(async (req: express.Request, res: express.Response) => {
-    Joi.assert(req.params.walletIdOrName, Joi.string().required());
+    const walletIdOrName = checked(
+      req.params.walletIdOrName,
+      Joi.string().required(),
+    );
     const repo = new WalletsRepository(new Session());
     const exe = WalletModel.getWalletTokenContinentCount(repo);
-    const result = await exe(req.params.walletIdOrName);
+    const result = await exe(walletIdOrName);
     res.send({
       walletStatistics: result,
     });
@@ -39,10 +42,13 @@ router.get(
 router.get(
   '/:walletIdOrName',
   handlerWrapper(async (req, res) => {
-    Joi.assert(req.params.walletIdOrName, Joi.string().required());
+    const walletIdOrName = checked(
+      req.params.walletIdOrName,
+      Joi.string().required(),
+    );
     const repo = new WalletsRepository(new Session());
     const exe = WalletModel.getWalletByIdOrName(repo);
-    const result = await exe(req.params.walletIdOrName);
+    const result = await exe(walletIdOrName);
     res.send(result);
     res.end();
   }),
@@ -51,7 +57,7 @@ router.get(
 router.get(
   '/',
   handlerWrapper(async (req, res) => {
-    Joi.assert(
+    const query = checked(
       req.query,
       Joi.object().keys({
         name: Joi.string(),
@@ -59,7 +65,7 @@ router.get(
         offset: Joi.number().integer().min(0),
       }),
     );
-    const { limit = 20, offset = 0, name } = req.query;
+    const { limit = 20, offset = 0, name } = query;
     const repo = new WalletsRepository(new Session());
     const filter: Filter = {};
     if (name) {

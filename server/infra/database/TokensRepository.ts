@@ -24,10 +24,10 @@ export default class TokensRepository extends BaseRepository<Tokens> {
         wallet.token.capture_id::text = public.trees.uuid::text
       left join public.tree_species 
         on public.trees.species_id = public.tree_species.id 
-      where  wallet.token.id = '${tokenId}'
+      where  wallet.token.id = ?
 `;
 
-    const object = await this.session.getDB().raw(sql);
+    const object = await this.session.getDB().raw(sql, [tokenId]);
 
     if (object && object.rows.length > 0) {
       return object.rows[0];
@@ -39,21 +39,22 @@ export default class TokensRepository extends BaseRepository<Tokens> {
   }
 
   async getByFilter(filter: Filter, options: FilterOptions) {
-    const { limit, offset } = options;
+    // the defaults of the routers
+    const { limit = 20, offset = 0 } = options;
     const { withCapture, withPlanter } = filter;
 
-    const wihtPlanterQueryPart1 = `planter.id as planter_id,
+    const planterColumnsSql = `planter.id as planter_id,
       planter.first_name as planter_first_name,
       LEFT(planter.last_name, 1) as planter_last_name,
       planter.image_url as planter_photo_url
     `;
 
-    const wihtPlanterQueryPart2 = `left join public.planter as planter on
+    const planterJoinSql = `left join public.planter as planter on
       capture.planter_id = planter.id
     `;
-    let wihtCaptureQueryPart1 = `capture.image_url as capture_photo_url`;
+    let captureColumnsSql = `capture.image_url as capture_photo_url`;
 
-    const wihtCaptureQueryPart2 = `left join public.trees as capture on
+    const captureJoinSql = `left join public.trees as capture on
     capture.uuid::text = wlt_tkn.capture_id::text
   `;
 
@@ -66,23 +67,23 @@ export default class TokensRepository extends BaseRepository<Tokens> {
     }
 
     if (withCapture && withPlanter) {
-      wihtCaptureQueryPart1 += ',';
+      captureColumnsSql += ',';
     }
 
-    sql += `${withCapture ? wihtCaptureQueryPart1 : ''} 
-      ${withPlanter ? wihtPlanterQueryPart1 : ''}
+    sql += `${withCapture ? captureColumnsSql : ''} 
+      ${withPlanter ? planterColumnsSql : ''}
       from wallet.token as wlt_tkn
       left join wallet.wallet as wlt_wallet on
       wlt_wallet.id = wlt_tkn.wallet_id
-      ${withCapture || withPlanter ? wihtCaptureQueryPart2 : ''}
-      ${withPlanter ? wihtPlanterQueryPart2 : ''}
+      ${withCapture || withPlanter ? captureJoinSql : ''}
+      ${withPlanter ? planterJoinSql : ''}
       where ${walletIdOrNameCondition('wlt_wallet', filter.wallet)}
-      LIMIT ${limit}
-      OFFSET ${offset}
+      LIMIT :limit
+      OFFSET :offset
     `;
     const object = await this.session
       .getDB()
-      .raw(sql, { wallet_id_or_name: filter.wallet });
+      .raw(sql, { wallet_id_or_name: filter.wallet, limit, offset });
     return object.rows;
   }
 

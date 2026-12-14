@@ -29,13 +29,16 @@ describe('GrowerAccountRepository', () => {
 
   describe('getByName', () => {
     it('matches the keyword with the start of the first name only', async () => {
+      const bindings: unknown[][] = [];
+      tracker.on('query', (query) => bindings.push(query.bindings));
       const sqls = answerNoRows();
 
       await repo.getByName('Ad', { limit: 20, offset: 0 });
 
       expect(sqls).toHaveLength(1);
-      expect(sqls[0]).toMatch(/WHERE first_name LIKE 'Ad%'\s/);
+      expect(sqls[0]).toMatch(/WHERE first_name LIKE \$1\s/);
       expect(sqls[0]).not.toMatch(/last_name LIKE/i);
+      expect(bindings[0][0]).toBe('Ad%');
     });
 
     it('sorts by the first name, the first letter of the family name and the id, so each page is stable', async () => {

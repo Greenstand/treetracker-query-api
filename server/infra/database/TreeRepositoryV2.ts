@@ -85,7 +85,8 @@ export default class TreeRepositoryV2 extends BaseRepository<Tree> {
     options: FilterOptions,
     totalCount = false,
   ) {
-    const { limit, offset } = options;
+    // the defaults of the routers
+    const { limit = 20, offset = 0 } = options;
     const startDateISO = `${date_range.startDate}T00:00:00.000Z`;
     const endDateISO = new Date(
       new Date(`${date_range.endDate}T00:00:00.000Z`).getTime() + 86400000,
@@ -96,10 +97,13 @@ export default class TreeRepositoryV2 extends BaseRepository<Tree> {
         SELECT
         COUNT(*)
         FROM trees
-        WHERE time_created >= '${startDateISO}'::timestamp
-        AND time_created < '${endDateISO}'::timestamp
+        WHERE time_created >= CAST(:start_date AS timestamp)
+        AND time_created < CAST(:end_date AS timestamp)
       `;
-      const total = await this.session.getDB().raw(totalSql);
+      const total = await this.session.getDB().raw(totalSql, {
+        start_date: startDateISO,
+        end_date: endDateISO,
+      });
       return parseInt(total.rows[0].count.toString());
     }
 
@@ -120,31 +124,37 @@ export default class TreeRepositoryV2 extends BaseRepository<Tree> {
       LEFT JOIN region
         on ST_WITHIN(trees.estimated_geometric_location, region.geom)
         and region.type_id in (select id from region_type where type = 'country')
-      WHERE time_created >= '${startDateISO}'::timestamp
-      AND time_created < '${endDateISO}'::timestamp
-      LIMIT ${limit}
-      OFFSET ${offset}
+      WHERE time_created >= CAST(:start_date AS timestamp)
+      AND time_created < CAST(:end_date AS timestamp)
+      LIMIT :limit
+      OFFSET :offset
     `;
-    const object = await this.session.getDB().raw(sql);
+    const object = await this.session.getDB().raw(sql, {
+      start_date: startDateISO,
+      end_date: endDateISO,
+      limit,
+      offset,
+    });
     return object.rows;
   }
 
   async getByTag(tag: string, options: FilterOptions, totalCount = false) {
-    const { limit, offset } = options;
+    // the defaults of the routers
+    const { limit = 20, offset = 0 } = options;
 
     if (totalCount) {
       const totalSql = `
-      SELECT 
+      SELECT
         COUNT(*)
       FROM trees
-      INNER JOIN tree_tag 
+      INNER JOIN tree_tag
         on tree_tag.tree_id = trees.id
-      INNER JOIN tag 
+      INNER JOIN tag
         on tree_tag.tag_id = tag.id
-      WHERE 
-        tag.tag_name in ('${tag}')
+      WHERE
+        tag.tag_name in (?)
       `;
-      const total = await this.session.getDB().raw(totalSql);
+      const total = await this.session.getDB().raw(totalSql, [tag]);
       return parseInt(total.rows[0].count.toString());
     }
     const sql = `
@@ -168,12 +178,12 @@ export default class TreeRepositoryV2 extends BaseRepository<Tree> {
       on tree_tag.tree_id = trees.id
     INNER JOIN tag 
       on tree_tag.tag_id = tag.id
-    WHERE 
-      tag.tag_name in ('${tag}')
-    LIMIT ${limit}
-    OFFSET ${offset}
+    WHERE
+      tag.tag_name in (:tag)
+    LIMIT :limit
+    OFFSET :offset
     `;
-    const object = await this.session.getDB().raw(sql);
+    const object = await this.session.getDB().raw(sql, { tag, limit, offset });
     return object.rows;
   }
 
@@ -203,7 +213,8 @@ export default class TreeRepositoryV2 extends BaseRepository<Tree> {
     options: FilterOptions,
     totalCount = false,
   ) {
-    const { limit, offset } = options;
+    // the defaults of the routers
+    const { limit = 20, offset = 0 } = options;
 
     if (totalCount) {
       const totalSql = `
@@ -211,9 +222,9 @@ export default class TreeRepositoryV2 extends BaseRepository<Tree> {
           COUNT(*)
         FROM trees
         LEFT JOIN wallet.token ON token.capture_id::text = trees.uuid
-        WHERE wallet.token.wallet_id = '${wallet_id}'
+        WHERE wallet.token.wallet_id = ?
       `;
-      const total = await this.session.getDB().raw(totalSql);
+      const total = await this.session.getDB().raw(totalSql, [wallet_id]);
       return parseInt(total.rows[0].count.toString());
     }
 
@@ -222,11 +233,13 @@ export default class TreeRepositoryV2 extends BaseRepository<Tree> {
       trees.*
       FROM trees
       LEFT JOIN wallet.token ON token.capture_id::text = trees.uuid
-      WHERE wallet.token.wallet_id = '${wallet_id}'
-      LIMIT ${limit}
-      OFFSET ${offset}
+      WHERE wallet.token.wallet_id = :wallet_id
+      LIMIT :limit
+      OFFSET :offset
     `;
-    const object = await this.session.getDB().raw(sql);
+    const object = await this.session
+      .getDB()
+      .raw(sql, { wallet_id, limit, offset });
     return object.rows;
   }
 }

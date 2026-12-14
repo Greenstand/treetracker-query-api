@@ -2,7 +2,7 @@ import express from 'express';
 import Joi from 'joi';
 import TransactionRepository from 'infra/database/TransactionRepository';
 import Transaction from 'models/Transaction';
-import { handlerWrapper } from './utils';
+import { checked, handlerWrapper, uuidText } from './utils';
 import Session from '../infra/database/Session';
 
 const router = express.Router();
@@ -10,17 +10,17 @@ const router = express.Router();
 router.get(
   '/',
   handlerWrapper(async (req, res) => {
-    Joi.assert(
+    const query = checked(
       req.query,
       Joi.object().keys({
         limit: Joi.number().integer().min(-15).max(1000),
         offset: Joi.number().integer().min(0),
-        wallet_id: Joi.string().guid(),
-        token_id: Joi.string().guid(),
+        wallet_id: uuidText(),
+        token_id: uuidText(),
       }),
     );
-    let { limit = 20, offset = 0 } = req.query;
-    const { token_id, wallet_id } = req.query;
+    let { limit = 20, offset = 0 } = query;
+    const { token_id, wallet_id } = query;
     limit = parseInt(limit);
     offset = parseInt(offset);
     const repo = new TransactionRepository(new Session());

@@ -1,7 +1,7 @@
 import express from 'express';
 import Joi from 'joi';
 import FilterOptions from 'interfaces/FilterOptions';
-import { handlerWrapper } from './utils';
+import { checked, handlerWrapper, intId, uuidText } from './utils';
 import Session from '../infra/database/Session';
 import TreeRepository from '../infra/database/TreeRepository';
 import { publicTree } from '../models/publicFields';
@@ -15,6 +15,36 @@ type GeoJson = Partial<{
     coordinates: number[];
   };
 }>;
+
+// The points of geoJsonStr: a list of objects, each with a geometry that has
+// at least 2 coordinates, as JSON numbers.
+const GEO_JSON_POINTS = Joi.array()
+  .min(1)
+  .items(
+    Joi.object({
+      geometry: Joi.object({
+        coordinates: Joi.array().min(2).items(Joi.number().strict()).required(),
+      })
+        .unknown(true)
+        .required(),
+    }).unknown(true),
+  );
+
+/**
+ * The points of a geoJsonStr value. Text that is not JSON, or a list of
+ * another form, is an error of the request (422).
+ *
+ * @param geoJsonStr the value of the request
+ */
+function parseGeoJsonPoints(geoJsonStr: string): GeoJson[] {
+  let points: unknown;
+  try {
+    points = JSON.parse(decodeURIComponent(geoJsonStr));
+  } catch (e) {
+    throw new HttpError(422, 'geoJsonStr must be a JSON list of points');
+  }
+  return checked(points, GEO_JSON_POINTS) as GeoJson[];
+}
 
 type Filter = Partial<{
   planter_id: number;
@@ -45,13 +75,13 @@ router.get(
     const repo = new TreeRepository(new Session());
     let result;
     if (isNaN(Number(req.params.val))) {
-      Joi.assert(req.params.val, Joi.string().guid().required());
+      const uuid = checked(req.params.val, uuidText().required());
       const exe = TreeModel.getByUUID(repo);
-      result = await exe(req.params.val);
+      result = await exe(uuid);
     } else {
-      Joi.assert(req.params.val, Joi.number().required());
+      const id = checked(req.params.val, Joi.number().required());
       const exe = TreeModel.getById(repo);
-      result = await exe(req.params.val);
+      result = await exe(id);
     }
 
     if (result.active === false) {
@@ -66,12 +96,12 @@ router.get(
 router.get(
   '/',
   handlerWrapper(async (req, res) => {
-    Joi.assert(
+    const query = checked(
       req.query,
       Joi.object().keys({
-        planter_id: Joi.number().integer().min(0),
-        organization_id: Joi.number().integer().min(0),
-        wallet_id: Joi.string().uuid(),
+        planter_id: intId(),
+        organization_id: intId(),
+        wallet_id: uuidText(),
         tag: Joi.string(),
         limit: Joi.number().integer().min(1).max(1000),
         // A sort on a column that the answer does not carry is not public.
@@ -95,7 +125,7 @@ router.get(
       tag,
       wallet_id,
       geoJsonStr,
-    } = req.query;
+    } = query;
     const repo = new TreeRepository(new Session());
     const filter: Filter = { active: true };
     const options: FilterOptions = {
@@ -118,7 +148,7 @@ router.get(
     } else if (wallet_id) {
       filter.wallet_id = wallet_id;
     } else if (geoJsonStr) {
-      filter.geoJsonArr = JSON.parse(decodeURIComponent(geoJsonStr));
+      filter.geoJsonArr = parseGeoJsonPoints(geoJsonStr);
     }
 
     const { trees, total } = await TreeModel.getPageByFilter(repo)(

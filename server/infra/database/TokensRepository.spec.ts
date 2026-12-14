@@ -48,7 +48,8 @@ describe('TokensRepository', () => {
         'where (wlt_wallet.id = CAST($1 AS uuid) OR wlt_wallet.name = $2)',
       );
       expect(queries[0].sql).not.toContain('wlt_wallet.id::text');
-      expect(queries[0].bindings).toEqual([walletId, walletId]);
+      // the wallet 2 times, then the page
+      expect(queries[0].bindings).toEqual([walletId, walletId, 20, 0]);
     });
 
     it('compares only the name for another value', async () => {
@@ -61,7 +62,8 @@ describe('TokensRepository', () => {
 
       expect(queries[0].sql).toContain('where wlt_wallet.name = $1');
       expect(queries[0].sql).not.toContain('wlt_wallet.id = CAST');
-      expect(queries[0].bindings).toEqual(['test-wallet-03']);
+      // the wallet, then the page
+      expect(queries[0].bindings).toEqual(['test-wallet-03', 20, 0]);
     });
   });
 

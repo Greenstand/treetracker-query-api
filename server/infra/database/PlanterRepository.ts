@@ -3,6 +3,7 @@ import FilterOptions from 'interfaces/FilterOptions';
 import Planter from 'interfaces/Planter';
 import HttpError from 'utils/HttpError';
 import BaseRepository from './BaseRepository';
+import escapeLike from './likePattern';
 import { getOrganizationIds } from './organizationIds';
 import patch, { PATCH_TYPE } from './patch';
 import { columnsOf, PLANTER_COLUMNS } from './publicColumns';
@@ -11,6 +12,36 @@ import Session from './Session';
 type Filter = Partial<{ organization_id: number }>;
 
 const planterColumns = columnsOf('planter', PLANTER_COLUMNS);
+
+// The names that a request can sort the planters by (the columns of the
+// answer), each with its SQL text. Only a text of this list reaches the SQL.
+const ORDER_COLUMNS: ReadonlyMap<string, string> = new Map([
+  ['id', 'id'],
+  ['first_name', 'first_name'],
+  ['last_name', 'last_name'],
+  ['organization_id', 'organization_id'],
+  ['created_at', 'created_at'],
+]);
+
+/**
+ * The ORDER BY of a list of planters: a column of ORDER_COLUMNS and its
+ * direction, then the id, so that each page is stable.
+ *
+ * @param orderBy the order of the request
+ * @param fallback the SQL text for a request without a listed column
+ */
+function orderByClause(
+  orderBy: FilterOptions['orderBy'],
+  fallback: string,
+): string {
+  const columnSql = orderBy && ORDER_COLUMNS.get(orderBy.column);
+  if (!columnSql) {
+    return fallback;
+  }
+  const directionSql =
+    String(orderBy.direction).toLowerCase() === 'desc' ? 'desc' : 'asc';
+  return `order by ${columnSql} ${directionSql}, planter.id`;
+}
 
 export default class PlanterRepository extends BaseRepository<Planter> {
   constructor(session: Session) {
@@ -74,11 +105,7 @@ export default class PlanterRepository extends BaseRepository<Planter> {
       ) planter_registrations ON true
       LEFT JOIN webmap.planter_location l ON l.id = planter.id
       WHERE planter.organization_id = ANY(CAST(:organization_ids AS integer[]))
-      ${
-        options.orderBy
-          ? `order by ${options.orderBy.column} ${options.orderBy.direction}, planter.id`
-          : 'ORDER BY planter.id'
-      }
+      ${orderByClause(options.orderBy, 'ORDER BY planter.id')}
       LIMIT :limit
       OFFSET :offset
     `;
@@ -118,7 +145,8 @@ export default class PlanterRepository extends BaseRepository<Planter> {
   }
 
   async getByFilter(filter: Filter, options: FilterOptions) {
-    const { limit, offset } = options;
+    // the defaults of the routers
+    const { limit = 20, offset = 0 } = options;
     const sql = `
       SELECT
         ${planterColumns},
@@ -129,20 +157,17 @@ export default class PlanterRepository extends BaseRepository<Planter> {
            ON planter.id = planter_registrations.planter_id
            AND planter_registrations.created_at = (Select Min(created_at) from planter_registrations as planter_reg where planter_reg.planter_id=planter.id)
       LEFT JOIN webmap.planter_location l ON l.id = planter.id
-      ${
-        options.orderBy
-          ? `order by ${options.orderBy.column} ${options.orderBy.direction}, planter.id`
-          : ''
-      }
-      LIMIT ${limit}
-      OFFSET ${offset}
+      ${orderByClause(options.orderBy, '')}
+      LIMIT :limit
+      OFFSET :offset
     `;
-    const object = await this.session.getDB().raw(sql);
+    const object = await this.session.getDB().raw(sql, { limit, offset });
     return object.rows;
   }
 
   async getByName(keyword: string, options: FilterOptions) {
-    const { limit, offset } = options;
+    // the defaults of the routers
+    const { limit = 20, offset = 0 } = options;
     const sql = `
       SELECT
         ${planterColumns},
@@ -152,12 +177,16 @@ export default class PlanterRepository extends BaseRepository<Planter> {
       LEFT JOIN planter_registrations
            ON planter.id = planter_registrations.planter_id
            AND planter_registrations.created_at = (Select Min(created_at) from planter_registrations as planter_reg where planter_reg.planter_id=planter.id)      LEFT JOIN webmap.planter_location l ON l.id = planter.id
-      WHERE planter.first_name LIKE '${keyword}%'
+      WHERE planter.first_name LIKE :keyword_pattern
       ORDER BY planter.first_name, LEFT(planter.last_name, 1), planter.id
-      LIMIT ${limit}
-      OFFSET ${offset}
+      LIMIT :limit
+      OFFSET :offset
     `;
-    const object = await this.session.getDB().raw(sql);
+    const object = await this.session.getDB().raw(sql, {
+      keyword_pattern: `${escapeLike(keyword)}%`,
+      limit,
+      offset,
+    });
 
     if (!object) {
       throw new HttpError(
@@ -179,9 +208,11 @@ export default class PlanterRepository extends BaseRepository<Planter> {
       SELECT
       COUNT(*)
       FROM planter
-      WHERE planter.first_name LIKE '${keyword}%'
+      WHERE planter.first_name LIKE ?
     `;
-    const total = await this.session.getDB().raw(totalSql);
+    const total = await this.session
+      .getDB()
+      .raw(totalSql, [`${escapeLike(keyword)}%`]);
     return parseInt(total.rows[0].count.toString());
   }
 

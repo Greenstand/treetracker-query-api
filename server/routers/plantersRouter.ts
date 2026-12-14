@@ -1,7 +1,7 @@
 import express from 'express';
 import Joi from 'joi';
 import FilterOptions from 'interfaces/FilterOptions';
-import { handlerWrapper } from './utils';
+import { checked, handlerWrapper, intId } from './utils';
 import PlanterRepository from '../infra/database/PlanterRepository';
 import Session from '../infra/database/Session';
 import PlanterModel from '../models/Planter';
@@ -30,10 +30,10 @@ router.get(
 router.get(
   '/:id',
   handlerWrapper(async (req, res) => {
-    Joi.assert(req.params.id, Joi.number().required());
+    const id = checked(req.params.id, Joi.number().required());
     const repo = new PlanterRepository(new Session());
     const exe = PlanterModel.getById(repo);
-    const result = await exe(req.params.id);
+    const result = await exe(id);
     res.send(
       publicPlanter({
         ...result,
@@ -47,11 +47,11 @@ router.get(
 router.get(
   '/',
   handlerWrapper(async (req, res) => {
-    Joi.assert(
+    const query = checked(
       req.query,
       Joi.object().keys({
         keyword: Joi.string(),
-        organization_id: Joi.number().integer().min(0),
+        organization_id: intId(),
         limit: Joi.number().integer().min(1).max(1000),
         offset: Joi.number().integer().min(0),
         // A sort on a column that the answer does not carry is not public.
@@ -72,7 +72,7 @@ router.get(
       keyword,
       order_by = null,
       order = 'asc',
-    } = req.query;
+    } = query;
     const options: FilterOptions = { limit, offset };
     if (order_by) {
       options.orderBy = { column: order_by, direction: order };

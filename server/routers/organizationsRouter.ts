@@ -1,6 +1,6 @@
 import express from 'express';
 import Joi from 'joi';
-import { handlerWrapper } from './utils';
+import { checked, handlerWrapper, intId } from './utils';
 import OrganizationRepository from '../infra/database/OrganizationRepository';
 import Session from '../infra/database/Session';
 import OrganizationModel from '../models/Organization';
@@ -37,15 +37,15 @@ router.get(
 router.get(
   '/:id',
   handlerWrapper(async (req, res) => {
-    Joi.assert(req.params.id, Joi.string().required());
+    const id = checked(req.params.id, Joi.string().required());
     const repo = new OrganizationRepository(new Session());
     let exe;
-    if (isNaN(req.params.id)) {
+    if (isNaN(id)) {
       exe = OrganizationModel.getByMapName(repo);
     } else {
       exe = OrganizationModel.getById(repo);
     }
-    const result = await exe(req.params.id);
+    const result = await exe(id);
     res.send(
       publicOrganization({
         ...result,
@@ -59,15 +59,15 @@ router.get(
 router.get(
   '/',
   handlerWrapper(async (req, res) => {
-    const query = { ...req.query };
+    const sent = { ...req.query };
     if (req.query.ids) {
-      query.ids = JSON.parse(req.query.ids);
+      sent.ids = JSON.parse(req.query.ids);
     }
-    Joi.assert(
-      query,
+    const query = checked(
+      sent,
       Joi.object().keys({
-        planter_id: Joi.number().integer().min(0),
-        ids: Joi.array().items(Joi.number()),
+        planter_id: intId(),
+        ids: Joi.array().items(Joi.number().integer()),
         stakeholder_uuid: Joi.string().uuid(),
         limit: Joi.number().integer().min(1).max(1000),
         offset: Joi.number().integer().min(0),

@@ -7,6 +7,7 @@ import {
   forgetContinentIds,
   getContinentIds,
 } from './continentIds';
+import escapeLike from './likePattern';
 import patch, { PATCH_TYPE } from './patch';
 import Session from './Session';
 import walletIdOrNameCondition from './walletIdOrName';
@@ -153,7 +154,8 @@ export default class WalletsRepository extends BaseRepository<Wallets> {
   }
 
   async getByFilter(filter: Filter, options: FilterOptions) {
-    const { limit, offset } = options;
+    // the defaults of the routers
+    const { limit = 20, offset = 0 } = options;
     const sql = `
       SELECT
         wallet.wallet.id,
@@ -162,10 +164,10 @@ export default class WalletsRepository extends BaseRepository<Wallets> {
         wallet.wallet.created_at,
         wallet.wallet.about
       FROM wallet.wallet
-      LIMIT ${limit}
-      OFFSET ${offset}
+      LIMIT :limit
+      OFFSET :offset
     `;
-    const object = await this.session.getDB().raw(sql);
+    const object = await this.session.getDB().raw(sql, { limit, offset });
     const objectPatched = await patch(
       object.rows,
       PATCH_TYPE.EXTRA_WALLET,
@@ -175,7 +177,8 @@ export default class WalletsRepository extends BaseRepository<Wallets> {
   }
 
   async getByName(keyword: string, options: FilterOptions) {
-    const { limit, offset } = options;
+    // the defaults of the routers
+    const { limit = 20, offset = 0 } = options;
     const sql = `
       SELECT
         wallet.wallet.id,
@@ -184,12 +187,16 @@ export default class WalletsRepository extends BaseRepository<Wallets> {
         wallet.wallet.created_at,
         wallet.wallet.about
       FROM wallet.wallet
-      WHERE name LIKE '%${keyword}%'
+      WHERE name LIKE :name_pattern
       ORDER BY name
-      LIMIT ${limit}
-      OFFSET ${offset}
+      LIMIT :limit
+      OFFSET :offset
     `;
-    const object = await this.session.getDB().raw(sql);
+    const object = await this.session.getDB().raw(sql, {
+      name_pattern: `%${escapeLike(keyword)}%`,
+      limit,
+      offset,
+    });
     const objectPatched = await patch(
       object.rows,
       PATCH_TYPE.EXTRA_WALLET,
@@ -228,11 +235,14 @@ export default class WalletsRepository extends BaseRepository<Wallets> {
 
     const result = await knex
       .select(
-        knex.raw(`
+        knex.raw(
+          `
         COUNT(DISTINCT(${this.tableName}.id)) AS count
         FROM ${this.tableName}
-        ${filter.name ? `WHERE name LIKE '%${filter.name}%'` : ''}
-    `),
+        ${filter.name ? 'WHERE name LIKE ?' : ''}
+    `,
+          filter.name ? [`%${escapeLike(filter.name)}%`] : [],
+        ),
       )
       .first();
 

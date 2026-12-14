@@ -2,7 +2,7 @@ import express from 'express';
 import Joi from 'joi';
 import RawCaptureRepository from 'infra/database/RawCaptureRepository';
 import Session from 'infra/database/Session';
-import { handlerWrapper, queryFormatter } from './utils';
+import { checked, handlerWrapper, queryFormatter } from './utils';
 import { publicRawCapture } from '../models/publicFields';
 import RawCaptureModel from '../models/RawCapture';
 
@@ -11,11 +11,9 @@ const router = express.Router();
 router.get(
   '/count',
   handlerWrapper(async (req, res) => {
-    const query = queryFormatter(req);
-
     // verify filter values
-    Joi.assert(
-      query,
+    const query = checked(
+      queryFormatter(req),
       Joi.object().keys({
         limit: Joi.number().integer().min(1).max(1000),
         offset: Joi.number().integer().min(0),
@@ -54,10 +52,10 @@ router.get(
 router.get(
   '/:id',
   handlerWrapper(async (req, res) => {
-    Joi.assert(req.params.id, Joi.string().required());
+    const id = checked(req.params.id, Joi.string().required());
     const repo = new RawCaptureRepository(new Session());
     const exe = RawCaptureModel.getById(repo);
-    const result = await exe(req.params.id);
+    const result = await exe(id);
     res.send(publicRawCapture(result));
     res.end();
   }),
@@ -66,11 +64,9 @@ router.get(
 router.get(
   '/',
   handlerWrapper(async (req, res) => {
-    const query = queryFormatter(req);
-
     // verify filter values
-    Joi.assert(
-      query,
+    const query = checked(
+      queryFormatter(req),
       Joi.object().keys({
         limit: Joi.number().integer().min(1).max(1000),
         offset: Joi.number().integer().min(0),

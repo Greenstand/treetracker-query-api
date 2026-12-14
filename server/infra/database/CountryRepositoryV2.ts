@@ -45,11 +45,13 @@ export default class CountryRepositoryV2 extends BaseRepository<Country> {
           FROM
             region
           WHERE 
-            ST_Contains(geom, ST_GeomFromText('POINT(${lon} ${lat})', 4326)) = true
-            AND 
+            ST_Contains(geom, ST_SetSRID(ST_MakePoint(?, ?), 4326)) = true
+            AND
             type_id in (select id from country_id);
     `;
-    const object = await this.session.getDB().raw(sql);
+    const object = await this.session
+      .getDB()
+      .raw(sql, [Number(lon), Number(lat)]);
     if (!object || object.rows.length <= 0) {
       throw new HttpError(
         404,
@@ -59,7 +61,6 @@ export default class CountryRepositoryV2 extends BaseRepository<Country> {
     return object.rows;
   }
 
-   
   async getLeaderBoard(top = 10) {
     const sql = `
       select r.*, public.region.name, ST_AsGeoJSON(public.region.centroid) as centroid  from (
@@ -73,12 +74,12 @@ export default class CountryRepositoryV2 extends BaseRepository<Country> {
       public.region_type.type = 'country'
       group by public.region.id
       order by count(public.region.id) desc
-      limit ${top}
+      limit ?
       ) r left join public.region
       on r.id = public.region.id
       ;
     `;
-    const object = await this.session.getDB().raw(sql);
+    const object = await this.session.getDB().raw(sql, [top]);
     return object.rows;
   }
 }

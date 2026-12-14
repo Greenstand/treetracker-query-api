@@ -86,50 +86,56 @@ export default class SpeciesRepository extends BaseRepository<Species> {
   }
 
   async getByPlanter(planter_id: number, options: FilterOptions) {
-    const { limit, offset } = options;
+    // the defaults of the routers
+    const { limit = 20, offset = 0 } = options;
     const sql = `
-      SELECT 
+      SELECT
       species_id as id, total, ts.name, ts.desc
-      FROM 
+      FROM
       (
-      SELECT 
+      SELECT
       ss.species_id, count(ss.species_id) as total
       from webmap.species_stat ss
       WHERE
-      ss.planter_id = ${planter_id}
+      ss.planter_id = :planter_id
       GROUP BY ss.species_id
       ) s_count
       JOIN tree_species ts
       ON ts.id = s_count.species_id
       ORDER BY total DESC
-      LIMIT ${limit}
-      OFFSET ${offset}
+      LIMIT :limit
+      OFFSET :offset
     `;
-    const object = await this.session.getDB().raw(sql);
+    const object = await this.session
+      .getDB()
+      .raw(sql, { planter_id, limit, offset });
     return object.rows;
   }
 
   async getByWallet(wallet_id: string, options: FilterOptions) {
-    const { limit, offset } = options;
+    // the defaults of the routers
+    const { limit = 20, offset = 0 } = options;
     const sql = `
-      SELECT 
+      SELECT
       species_id as id, total, ts.name, ts.desc
-      FROM 
+      FROM
       (
-      SELECT 
+      SELECT
       ss.species_id, count(ss.species_id) as total
       from webmap.species_stat ss
       WHERE
-      ss.wallet_id::text = '${wallet_id}'
+      ss.wallet_id::text = :wallet_id
       GROUP BY ss.species_id
       ) s_count
       JOIN tree_species ts
       ON ts.id = s_count.species_id
       ORDER BY total DESC
-      LIMIT ${limit}
-      OFFSET ${offset}
+      LIMIT :limit
+      OFFSET :offset
     `;
-    const object = await this.session.getDB().raw(sql);
+    const object = await this.session
+      .getDB()
+      .raw(sql, { wallet_id, limit, offset });
     return object.rows;
   }
 }

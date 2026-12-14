@@ -153,9 +153,9 @@ export default class GisRepository {
     );
     return this.withTimeLimit(async (trx) => {
       const filter = await treeFilter(trx, params);
-      const joins = filter.joins.join(' ');
-      const conditions = filter.conditions
-        .map((condition) => `AND ${condition}`)
+      const joinsSql = filter.joins.join(' ');
+      const conditionsSql = filter.conditions
+        .map((conditionSql) => `AND ${conditionSql}`)
         .join(' ');
       if (filter.planters) {
         // The trees of the filter first, up to the cap. The planters of the
@@ -201,9 +201,9 @@ export default class GisRepository {
         `
         SELECT ST_AsGeoJSON(trees.estimated_geometric_location) AS st_asgeojson
         FROM trees
-        ${joins}
+        ${joinsSql}
         WHERE trees.active = true
-          ${conditions}
+          ${conditionsSql}
         ORDER BY trees.estimated_geometric_location <-> ST_SetSRID(ST_MakePoint(?, ?), 4326)
         LIMIT 1
         `,

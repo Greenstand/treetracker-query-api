@@ -169,19 +169,20 @@ describe('PlanterRepository', () => {
 
   describe('getByName and countByName', () => {
     it('match the keyword with the start of the first name only', async () => {
-      const sqls: string[] = [];
+      const queries: { sql: string; bindings: unknown[] }[] = [];
       tracker.on('query', (query) => {
-        sqls.push(query.sql);
+        queries.push({ sql: query.sql, bindings: query.bindings });
         query.response({ rows: [{ count: '0' }] });
       });
 
       await repo.getByName('Ad', { limit: 20, offset: 0 });
       await repo.countByName('Ad');
 
-      expect(sqls).toHaveLength(2);
-      sqls.forEach((sql) => {
-        expect(sql).toMatch(/WHERE planter\.first_name LIKE 'Ad%'\s/);
+      expect(queries).toHaveLength(2);
+      queries.forEach(({ sql, bindings }) => {
+        expect(sql).toMatch(/WHERE planter\.first_name LIKE \$1\s/);
         expect(sql).not.toMatch(/last_name LIKE/i);
+        expect(bindings[0]).toBe('Ad%');
       });
     });
 
