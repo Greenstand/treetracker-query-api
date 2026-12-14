@@ -1,3 +1,9 @@
+## [1.75.17](https://github.com/Greenstand/treetracker-query-api/compare/v1.75.16...v1.75.17) (2026-12-14)
+
+### Bug Fixes
+
+- use bound parameters in the query repositories ([26079d0](https://github.com/Greenstand/treetracker-query-api/commit/26079d0dcfd62f4dfca66905b872a7d0adbbf155))
+
 ## [1.75.16](https://github.com/Greenstand/treetracker-query-api/compare/v1.75.15...v1.75.16) (2026-12-09)
 
 ### Bug Fixes
